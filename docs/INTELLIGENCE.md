@@ -30,4 +30,15 @@ xcodebuild -project Scope.xcodeproj -scheme ScopeVerify -derivedDataPath .build/
   https://fellakte.de https://wordpress.org/news/ https://www.allbirds.com/ https://webflow.com/
 ```
 
-The public reference pages were reachable in an independent web check. [FellAkte](https://fellakte.de/en), [WordPress News](https://wordpress.org/news/), [Allbirds](https://www.allbirds.com/), [Webflow](https://webflow.com/). Scope's native live runs in the build environment failed at DNS resolution for all four addresses. The platform fixtures and the local FellAkte build verify extraction separately from live native networking. The optional OpenRouter key check and chat were not exercised with an account key in this environment.
+### Release verification
+
+Scope's static analyzers were exercised against publicly downloaded HTML from four different live sites. The samples were replayed locally to isolate extraction from the native live network path.
+
+| Reference | Observed findings |
+| --- | --- |
+| [FellAkte](https://fellakte.de/) | Next.js, an explicitly named founder, published business contacts, EUR pricing and sourced organization relationships. A shared Shopify asset referenced by the site did not count as a Shopify storefront. |
+| [WordPress News](https://wordpress.org/news/) | WordPress `7.3-alpha-66084`, publicly referenced `wporg-news-2021` theme resources and a Jetpack plugin resource. |
+| [Allbirds](https://www.allbirds.com/) | Shopify theme metadata including version `1.231.12`, declared storefront locales and Shopify Shop Pay. |
+| [Webflow](https://webflow.com/) | Webflow site and page identifiers and the page's declared Webflow domain. |
+
+The separate FellAkte regression uses actual compiled HTML and assets to check framework and CSS versions as well as local business evidence. The native URLSession live run in this build environment failed to resolve the four domains. The HTML replay does not validate WebKit runtime, local DNS, network timing or negotiated protocols. OpenRouter authentication and chat require an account key and were not exercised end to end here.
