@@ -40,7 +40,7 @@ Native macOS-App für Website- und Unternehmensrecherche. Scope läuft ab macOS 
 
 ## Installation
 
-Die DMG öffnen und **Scope.app** nach **Applications** ziehen. Die DMG unterstützt Apple Silicon und Intel. Lokale Builds und CI-Artefakte sind ad hoc signiert und können beim ersten Start durch Gatekeeper blockiert werden. Für öffentliche Downloads lässt sich die DMG mit Developer ID signieren und bei Apple notarisieren.
+Die Universal-DMG aus den [GitHub-Releases](https://github.com/timk2003/Scope/releases) öffnen und **Scope.app** nach **Programme** ziehen. Öffentliche DMGs werden mit Developer ID signiert und bei Apple notarisiert. CI-Builds sind ad hoc signierte Testartefakte. [Release-Anleitung](RELEASING.md)
 
 Scope folgt der macOS-App-Sprache. Deutsch oder Englisch lässt sich unter **Systemeinstellungen → Allgemein → Sprache & Region → Programme** für Scope auswählen. Beim nächsten Start verwendet Scope die gewählte Sprache für Oberfläche, Berichtsdarstellung, PDF-Labels und KI-Antworten. Originalquellen, Zitate und die Schlüssel des JSON-Exports behalten ihre ursprüngliche Form.
 

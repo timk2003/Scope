@@ -48,12 +48,7 @@ account or API key.
 
 ## Install
 
-Open the release DMG and drag **Scope.app** into **Applications**.
-
-Builds made without an Apple Developer ID are ad hoc signed.
-Gatekeeper can block them after downloading. The
-[release guide](docs/RELEASING.md) describes how to sign
-and notarize a public download.
+Download the universal DMG from [GitHub Releases](https://github.com/timk2003/Scope/releases), open it and drag **Scope.app** into **Applications**. Public DMGs are built with Developer ID signing and Apple notarization. CI builds are ad hoc signed test artifacts. See the [release guide](docs/RELEASING.md).
 
 Scope follows your macOS app language. Select German or English
 for Scope under **System Settings → General → Language & Region
