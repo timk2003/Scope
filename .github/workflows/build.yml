@@ -1,0 +1,30 @@
+name: Build and verify
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and run the test suite
+        run: |
+          xcodebuild -project Scope.xcodeproj -scheme ScopeVerify \
+            -configuration Debug -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath .build/verify build
+          .build/verify/Build/Products/Debug/ScopeVerify --self-test
+      - name: Package the universal app
+        run: ./scripts/build_dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Scope-macOS
+          path: |
+            dist/Scope-*.dmg
+            dist/Scope-*.dmg.sha256

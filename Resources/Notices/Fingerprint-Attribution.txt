@@ -1,0 +1,14 @@
+Scope fingerprint data
+
+Selected JavaScript version signatures in fingerprints.json marked "dataset":
+"RetireJS" are adapted from RetireJS contributors' jsrepository-master.json.
+Source: https://github.com/RetireJS/retire.js/blob/master/repository/jsrepository-master.json
+License: Apache License, Version 2.0 (Apache-2.0).
+Changes: library-identification patterns only, normalized version placeholder,
+bounded evidence, category mapping and stricter filenames/URLs where applicable.
+No advisory, vulnerable-range, exploit or scanner data is contained in the catalog.
+See the included Apache-2.0.txt.
+
+Technology glyphs are rasterized from the Lucide project, 0.577.0-era icon API.
+See the included Lucide.txt for ISC/MIT licensing and copyright.
+The glyphs are general symbols rather than brand artwork.

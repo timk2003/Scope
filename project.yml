@@ -1,0 +1,53 @@
+name: Scope
+options:
+  developmentLanguage: de
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: 6.0
+    SWIFT_INCLUDE_PATHS: "$(SRCROOT)/CLibXML"
+    HEADER_SEARCH_PATHS: "$(SDKROOT)/usr/include/libxml2"
+    OTHER_LDFLAGS: "-lxml2"
+targets:
+  Scope:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+      - Core
+      - path: Resources
+        buildPhase: resources
+      - path: LICENSE
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.scope.intelligence
+        INFOPLIST_FILE: App/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: 1.2.1
+        CURRENT_PROJECT_VERSION: 4
+        CODE_SIGN_IDENTITY: "-"
+  ScopeVerify:
+    type: tool
+    platform: macOS
+    sources:
+      - Core
+      - Verify
+      - App/ReportExport.swift
+      - App/SavedAnalysis.swift
+      - App/BrowserTechnologyScan.swift
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "-"
+schemes:
+  Scope:
+    build:
+      targets:
+        Scope: all
+  ScopeVerify:
+    build:
+      targets:
+        ScopeVerify: all

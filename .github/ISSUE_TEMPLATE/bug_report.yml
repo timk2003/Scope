@@ -1,0 +1,22 @@
+name: Bug report
+description: Report a reproducible issue in Scope.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Scope version and macOS version
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include a public URL if applicable. Remove API keys and private data.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Actual and expected results
+    validations:
+      required: true
