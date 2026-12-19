@@ -80,7 +80,7 @@ Scope kann Kurzfassungen, berufliche Porträts, Geschäftsmodell- und Wettbewerb
 
 ## Entwickeln und testen
 
-Öffne `Scope.xcodeproj` mit Xcode 16 oder neuer und starte das Schema **Scope**. Das Projekt verwendet keine zusätzlichen Swift-Pakete. XcodeGen ist nur bei Änderungen am Projektaufbau nötig.
+Öffne `Scope.xcodeproj` mit Xcode 27.2 und starte das Schema **Scope**. Das Projekt verwendet keine zusätzlichen Swift-Pakete. XcodeGen ist nur bei Änderungen am Projektaufbau nötig.
 
 ~~~sh
 xcodebuild -project Scope.xcodeproj -scheme ScopeVerify \

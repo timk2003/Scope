@@ -9,17 +9,31 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-26
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build and run the test suite
+      - name: Build the verifier
         run: |
-          xcodebuild -project Scope.xcodeproj -scheme ScopeVerify \
-            -configuration Debug -destination 'platform=macOS,arch=arm64' \
-            -derivedDataPath .build/verify build
-          .build/verify/Build/Products/Debug/ScopeVerify --self-test
+          xcodebuild -version
+          mkdir -p .build
+          if ! xcodebuild -project Scope.xcodeproj -scheme ScopeVerify \
+              -configuration Debug -destination 'platform=macOS,arch=arm64' \
+              -derivedDataPath .build/verify build > .build/verify.log 2>&1; then
+            tail -80 .build/verify.log
+            awk '/error:/ {
+              gsub(/%/, "%25")
+              gsub(/\r/, "%0D")
+              printf "::error title=ScopeVerify build::%s\n", substr($0, 1, 1500)
+              if (++errors >= 6) exit
+            }' .build/verify.log
+            exit 1
+          fi
+      - name: Run the offline suite
+        run: .build/verify/Build/Products/Debug/ScopeVerify --self-test
       - name: Package the universal app
         run: ./scripts/build_dmg.sh
       - uses: actions/upload-artifact@v4

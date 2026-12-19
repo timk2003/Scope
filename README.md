@@ -103,7 +103,7 @@ Request an executive summary, a professional profile, a business or competitor c
 
 ## Build and verify
 
-Open `Scope.xcodeproj` in Xcode 16 or later and run the
+Open `Scope.xcodeproj` in Xcode 27.2 and run the
 **Scope** scheme.
 
 There are no Swift package dependencies. The committed Xcode
