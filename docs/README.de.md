@@ -1,14 +1,50 @@
-# Scope
+<p align="center">
+  <img src="assets/scope.webp" width="128" alt="Scope-Logo">
+</p>
 
-[English](../README.md)
+<h1 align="center">Scope</h1>
+
+<p align="center">
+  <strong>Eine URL. Das große Ganze.</strong>
+</p>
+
+<p align="center">
+  Open-Source-Software für Website- und Unternehmensrecherche auf macOS.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-14%2B-1f1f1f?logo=apple&logoColor=white" alt="macOS 14+">
+  <img src="https://img.shields.io/badge/Swift-SwiftUI-1f1f1f?logo=swift&logoColor=FF3030" alt="Swift">
+  <img src="https://img.shields.io/badge/License-MIT-1f1f1f" alt="MIT-Lizenz">
+  <img src="https://img.shields.io/badge/Architecture-Local--first-1f1f1f" alt="Local-first">
+</p>
+
+<p align="center">
+  <a href="../README.md">English</a> ·
+  <a href="../CONTRIBUTING.md">Mitwirken</a> ·
+  <a href="../CHANGELOG.md">Changelog</a>
+</p>
+
+---
+
+## Überblick
 
 Native macOS-App für Website- und Unternehmensrecherche. Scope läuft ab macOS 14 auf Apple Silicon und Intel. Das Favicon wird bei einer neuen Analyse, falls abrufbar, lokal verkleinert und im Profil gespeichert. Der erste Abruf benötigt eine Internetverbindung. Auswertung, Verlauf, gespeicherte Profile und Favoriten liegen lokal. Die klassische Analyse kommt ohne Konto und API-Key aus.
 
-## Starten
+- Native macOS-App
+- Kostenlos und Open Source
+- Local-first: Analysen bleiben auf deinem Mac
+- Kein verpflichtendes Konto oder API-Key
+- Nachvollziehbare Ergebnisse mit Quellen
+- Optionale KI-Auswertung über OpenRouter
+
+## Installation
 
 Die DMG öffnen und **Scope.app** nach **Applications** ziehen. Die DMG unterstützt Apple Silicon und Intel. Lokale Builds und CI-Artefakte sind ad hoc signiert und können beim ersten Start durch Gatekeeper blockiert werden. Für öffentliche Downloads lässt sich die DMG mit Developer ID signieren und bei Apple notarisieren.
 
 Scope folgt der macOS-App-Sprache. Deutsch oder Englisch lässt sich unter **Systemeinstellungen → Allgemein → Sprache & Region → Programme** für Scope auswählen. Beim nächsten Start verwendet Scope die gewählte Sprache für Oberfläche, Berichtsdarstellung, PDF-Labels und KI-Antworten. Originalquellen, Zitate und die Schlüssel des JSON-Exports behalten ihre ursprüngliche Form.
+
+## Entwicklung
 
 Zum Entwickeln `Scope.xcodeproj` mit Xcode 16 oder neuer öffnen und das Schema **Scope** starten. XcodeGen ist nur bei Änderungen am Projektaufbau nötig.
 
@@ -25,7 +61,7 @@ xcodebuild -project Scope.xcodeproj -scheme ScopeVerify \
 
 Der lokale Release-Build ist ad hoc signiert. Für die Weitergabe außerhalb des Entwicklungsrechners kann Scope mit einer Developer-ID signiert und notarisiert werden.
 
-## Datenquellen
+## Analysemodule und Datenquellen
 
 | Bereich | Abruf und Auswertung |
 | --- | --- |
@@ -53,3 +89,15 @@ Der lokale Release-Build ist ad hoc signiert. Für die Weitergabe außerhalb des
 Scope berücksichtigt die macOS-Einstellung „Bewegung reduzieren“ für Hover, Analysebutton und Fortschrittsanzeige. Die Anzeige zählt abgeschlossene Analysemodule.
 
 Der ARM64-Selbsttest und der lokale FellAkte-Regressionslauf sind in [TECHNOLOGY.md](../TECHNOLOGY.md) dokumentiert. Interaktive GUI-Tests und vollständige Live-Analysen sind in der Build-Umgebung eingeschränkt.
+
+## Mitwirken
+
+Beiträge zum Projekt, Feedback und neue Technologie-Fingerprints sind willkommen. Hinweise findest du in den [Contribution Guidelines](../CONTRIBUTING.md).
+
+## Lizenz
+
+Scope steht unter der [MIT-Lizenz](../LICENSE). Die importierten RetireJS-Fingerprints und Lucide-Symbole behalten ihre ursprünglichen Lizenzen. Siehe [Hinweise zu Drittanbietern](../Resources/Notices/Fingerprint-Attribution.txt).
+
+---
+
+**Scope** – Ein Open-Source-Projekt von [Tim Krisch](https://github.com/timk2003).
