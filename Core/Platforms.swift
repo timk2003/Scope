@@ -134,10 +134,16 @@ enum PlatformAnalyzer {
                 }
                 for page in pages {
                     if let html = page.first("html") { add(group, "Sprache", html["lang"], source: page.source) }
-                    for alternate in page.all("link") where alternate["rel"] == "alternate" {
-                        if let code = alternate["hreflang"], code != "x-default" {
-                            add(group, "Shop-Sprachversion", code, source: page.source, link: alternate["href"].flatMap(page.resolve))
-                        }
+                    let variants = page.all("link").compactMap { element -> (String, URL)? in
+                        guard element["rel"]?.lowercased() == "alternate", let code = element["hreflang"],
+                              code != "x-default", code.count < 25,
+                              let link = element["href"].flatMap(page.resolve) else { return nil }
+                        return (code, link)
+                    }
+                    if !variants.isEmpty {
+                        let languages = Set(variants.compactMap { $0.0.split(separator: "-").first.map(String.init) }).sorted()
+                        add(group, "Shop-Sprachversionen", languages.joined(separator: ", "), source: page.source,
+                            detail: variants.prefix(100).map { $0.0 + " · " + $0.1.absoluteString }.joined(separator: "\n"))
                     }
                     for (_, target) in checksForMarkets(page) {
                         add(group, "Im Shop angebotener Markt", target, source: page.source)

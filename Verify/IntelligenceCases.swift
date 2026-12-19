@@ -82,7 +82,7 @@ extension Verify {
         try check(SnapshotDiff.compare(legacy, first).isEmpty, "Alte Berichte erzeugen keine falschen neuen Personen oder Preise")
 
         let wordpress = HTMLPage(sample("https://cms.example/", """
-        <html><head><meta name="generator" content="WordPress 6.8.2">
+        <html><head><meta name="generator" content="WordPress 7.3-alpha-66084">
         <link rel="stylesheet" href="/wp-content/themes/acme-child/style.css">
         <script src="/wp-content/plugins/contact-form-7/includes/js/index.js?ver=6.0.4"></script>
         </head><body></body></html>
@@ -96,6 +96,8 @@ extension Verify {
         */
         """, type: "text/css")
         let detectedWP = TechnologyAnalyzer.analyze([wordpress], fingerprints: fingerprints, assets: [css])
+        try check(detectedWP.first(where: { $0.title == "WordPress" })?.technology?.versions == ["7.3-alpha-66084"],
+                  "WordPress Generator erhält eine belegte Vorabversion vollständig")
         let wp = PlatformAnalyzer.analyze([wordpress], tech: detectedWP, assets: [css], browser: .disabled)
         try check(wp.contains { $0.title == "Theme-Version" && $0.value == "2.4.0" }
                   && wp.contains { $0.title == "Parent-Theme eines Child-Themes" && $0.value == "acme" }
@@ -115,6 +117,11 @@ extension Verify {
         try check(shop.contains { $0.title == "Shopify-Theme" && $0.value == "Shore" }
                   && shop.contains { $0.value == "Judge.me" } && shop.contains { $0.value == "USD" },
                   "Shopify Theme, Bewertungsanbieter und belegte Produktwährung")
+        let shopCDN = HTMLPage(sample("https://publisher.example/", """
+        <html><body><img src="https://cdn.shopify.com/s/files/photo.jpg"><script src="https://cdn.shopify.com/example.js"></script></body></html>
+        """))
+        try check(!TechnologyAnalyzer.analyze([shopCDN], fingerprints: fingerprints).contains { $0.title == "Shopify" },
+                  "Ein Shopify-CDN-Verweis allein weist keinen Shopify-Shop nach")
         let webflow = HTMLPage(sample("https://webflow.example/", """
         <html data-wf-site="64ab1276ca3dc21b4ee12345" data-wf-page="64ab1276ca3dc21b4ee12346">
          <head><meta name="generator" content="Webflow"><link rel="stylesheet" href="https://cdn.prod.website-files.com/64ab1276ca3dc21b4ee12345/site.webflow.css"></head>

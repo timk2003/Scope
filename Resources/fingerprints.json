@@ -12019,12 +12019,17 @@
       {
         "field": "resource",
         "regex": "(?:cdn\\.shopify\\.com|shopifycdn\\.net)/|/cdn/shop/",
-        "weight": 95
+        "weight": 54
       },
       {
         "field": "html",
         "regex": "\\bShopify\\.shop\\s*=",
         "weight": 97
+      },
+      {
+        "field": "html",
+        "regex": "\\bShopify\\.theme\\s*=\\s*\\{",
+        "weight": 94
       },
       {
         "field": "cookie",
@@ -15511,7 +15516,7 @@
     "signals": [
       {
         "field": "generator",
-        "regex": "^WordPress(?:\\s+([\\d.]+))?",
+        "regex": "^WordPress\\b(?:\\s+(\\d{1,6}(?:\\.\\d{1,6}){1,3}(?:[-+][0-9A-Za-z][0-9A-Za-z.-]*)?)(?=\\s|$))?",
         "weight": 99,
         "versionGroup": 1
       },
