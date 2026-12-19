@@ -107,9 +107,10 @@ enum ResearchAnalyzer {
             }
         }
         let linked = Array(cited.prefix(3))
+        async let github = linkedGitHub(home: home, pages: pages, http: http)
         async let entities = wiki(brand: brand, host: host, home: home, http: http)
         async let press = news(brand: brand, http: http)
-        async let linkedArticles = readArticles(linked, brand: brand, http: http)
+        async let linkedArticles = readArticles(linked, brand: brand, company: home.http.url, http: http)
         var result = await entities
         let search = await press
         let fromSearch = search.filter { hit in
@@ -118,15 +119,47 @@ enum ResearchAnalyzer {
         }
         let articleRows = await linkedArticles
         let additional = Array(fromSearch.prefix(max(0, 3 - linked.count)))
-        let extraArticles = await readArticles(additional, brand: brand, http: http)
+        let extraArticles = await readArticles(additional, brand: brand, company: home.http.url, http: http)
         let wikipedia = await encyclopedia(result.research, preferGerman: home.first("html")?["lang"]?.hasPrefix("de") == true, http: http)
         let verifiedArticles = articleRows + extraArticles
-        result.research += wikipedia + verifiedArticles
+        let githubRows = await github
+        result.research += wikipedia + verifiedArticles + githubRows
         let resolved = Set(verifiedArticles.compactMap { $0.confidence != .unavailable ? $0.link : nil }.compactMap(publicationURL))
         result.research += (linked + search).filter { row in
             row.link.flatMap(publicationURL).map { !resolved.contains($0) } ?? true
         }
+        result.research = uniqueFindings(result.research)
         return result
+    }
+
+    private struct GitHubOrganization: Decodable {
+        let login: String
+        let html_url: URL
+        let blog: String?
+        let public_repos: Int
+    }
+
+    private static func linkedGitHub(home: HTMLPage, pages: [HTMLPage], http: HTTP) async -> [Finding] {
+        let links = pages.flatMap(\.links).map(\.url)
+        guard let link = links.first(where: { url in
+            companyHost(url) == "github.com" && url.path().split(separator: "/").count == 1
+                && url.lastPathComponent.range(of: #"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"#, options: .regularExpression) != nil
+        }), let endpoint = URL(string: "https://api.github.com/orgs/")?.appending(path: link.lastPathComponent) else { return [] }
+        let source = Source(name: "GitHub API", url: endpoint)
+        do {
+            let response = try await http.fetch(endpoint, maxBytes: 120_000, timeout: 5)
+            let organization = try response.json(GitHubOrganization.self)
+            guard companyHost(organization.html_url) == "github.com",
+                  organization.login.caseInsensitiveCompare(link.lastPathComponent) == .orderedSame,
+                  let blog = organization.blog.flatMap({ try? webURL($0) }),
+                  companyHost(blog) == companyHost(home.http.url) else {
+                return [unavailable("Unabhängige Referenzen", "GitHub", "Keine Rückverlinkung auf die Unternehmensdomain belegt.", source: source)]
+            }
+            return [Finding(group: "Unabhängige Referenzen", title: "GitHub-Organisation", value: organization.login,
+                            source: Source(name: source.name, url: endpoint, retrievedAt: response.date),
+                            detail: L10n.format("Öffentliche Repositories: %@", String(organization.public_repos)),
+                            link: organization.html_url, origin: .external)]
+        } catch { return [unavailable("Unabhängige Referenzen", "GitHub", error.localizedDescription, source: source)] }
     }
 
     private static func publicationURL(_ url: URL) -> URL? {
@@ -147,10 +180,10 @@ enum ResearchAnalyzer {
                           options: [.regularExpression, .caseInsensitive, .diacriticInsensitive]) != nil
     }
 
-    private static func readArticles(_ rows: [Finding], brand: String, http: HTTP) async -> [Finding] {
+    private static func readArticles(_ rows: [Finding], brand: String, company: URL, http: HTTP) async -> [Finding] {
         await withTaskGroup(of: (Int, Finding?).self) { group in
             for (index, row) in rows.enumerated() {
-                group.addTask { (index, await readArticle(row, brand: brand, http: http)) }
+                group.addTask { (index, await readArticle(row, brand: brand, company: company, http: http)) }
             }
             var output: [(Int, Finding?)] = []
             for await row in group { output.append(row) }
@@ -158,7 +191,7 @@ enum ResearchAnalyzer {
         }
     }
 
-    private static func readArticle(_ finding: Finding, brand: String, http: HTTP) async -> Finding? {
+    private static func readArticle(_ finding: Finding, brand: String, company: URL, http: HTTP) async -> Finding? {
         guard let url = finding.link, let clean = publicationURL(url) else { return nil }
         let base = origin(clean)
         let robotsURL = base.appending(path: "robots.txt")
@@ -181,7 +214,13 @@ enum ResearchAnalyzer {
             let summary = page.meta("description") ?? page.meta("og:description")
             let corroborating = summary.flatMap { matchBrand(brand, in: $0) ? $0 : nil }
             let excerpt = snippets.first?.text ?? corroborating
-            guard matchBrand(brand, in: title) || excerpt != nil else {
+            let linkedByCompany = finding.detail == "Von der Unternehmenspresse verlinkt"
+            let officialLink = page.contentLinks.contains { link in
+                companyHost(link.url) == companyHost(company) && companyHost(link.url) != companyHost(article.url)
+            }
+            let titleAndText = matchBrand(brand, in: title) && excerpt != nil
+            let identitySupported = linkedByCompany || officialLink || (titleAndText && brand.count >= 5)
+            guard identitySupported, matchBrand(brand, in: title) || excerpt != nil else {
                 return unavailable(group, finding.title, "Die Zugehörigkeit konnte im verfügbaren Artikeltext nicht belegt werden.", source: source)
             }
             if page.jsonLD.contains(where: { ($0["isAccessibleForFree"] as? Bool) == false }) {
@@ -192,7 +231,7 @@ enum ResearchAnalyzer {
                            value: shortExcerpt ?? "Unternehmensname in der veröffentlichten Überschrift",
                            source: source, confidence: .probable,
                            detail: shortExcerpt == nil ? "Veröffentlichte Überschrift geprüft" : "Namensnennung im veröffentlichten Artikeltext oder Beschreibungstext",
-                           link: clean)
+                           link: clean, origin: .external)
         } catch { return unavailable(group, finding.title, error.localizedDescription, source: source) }
     }
 
@@ -285,47 +324,165 @@ enum ResearchAnalyzer {
                                                   source: entitySource, confidence: .probable, detail: "Wikidata · P571"))
                 }
                 let relationFields = [("P112", "Gründer"), ("P159", "Unternehmenssitz"), ("P452", "Branche"),
-                                      ("P169", "Geschäftsführung"), ("P355", "Beteiligungen"), ("P1454", "Rechtsform")]
+                                      ("P169", "Geschäftsführung"), ("P355", "Beteiligungen"), ("P1454", "Rechtsform"),
+                                      ("P749", "Muttergesellschaft"), ("P127", "Eigentümer"), ("P1716", "Marke"),
+                                      ("P1056", "Verbundenes Produkt")]
                 let fields = relationFields.flatMap { key, title in
-                    statements(claims, key).compactMap { ($0 as? [String: Any])?["id"] as? String }
-                        .prefix(5).map { (title, $0, key) }
+                    entityIDs(claims, key, currentOnly: key == "P169" || key == "P749").prefix(5).map { (title, $0, key) }
                 }
-                let relations = Array(Set(fields.map { $0.1 })).sorted().prefix(24)
-                if !relations.isEmpty {
-                    let url = endpoint("https://www.wikidata.org/w/api.php", [
-                        "action": "wbgetentities", "ids": relations.joined(separator: "|"),
-                        "props": "labels", "languages": language + "|en", "format": "json"
-                    ])
-                    if let response = try? await http.fetch(url, maxBytes: 180_000, timeout: 7),
-                       let entities = try? entityResponse(response) {
-                        for (title, key, property) in fields {
-                            guard let entity = entities[key], let value = localized(entity, "labels", language: language) else { continue }
-                            result.company.append(Finding(group: "Offene Unternehmensdaten", title: title, value: value,
-                                                          source: entitySource, confidence: .probable, detail: "Wikidata · \(property)"))
+                let relations = Array(Set(fields.map { $0.1 })).sorted().prefix(28)
+                if let labels = await wikidataEntities(Array(relations), properties: "labels", language: language, http: http) {
+                    var people: [(id: String, name: String, role: String)] = []
+                    for (title, key, property) in fields {
+                        guard let item = labels[key], let value = localized(item, "labels", language: language) else { continue }
+                        let detail = "Wikidata · " + property
+                        let link = URL(string: "https://www.wikidata.org/wiki/" + key)
+                        let row = Finding(group: "Offene Unternehmensdaten", title: title, value: value,
+                                          source: entitySource, confidence: .probable, detail: detail, link: link, origin: .external)
+                        result.company.append(row)
+                        if ["P112", "P169"].contains(property) { people.append((key, value, title)) }
+                        if ["P355", "P749", "P127", "P1716", "P1056"].contains(property) {
+                            result.relations.append(Finding(group: "Unternehmensbeziehungen", title: title, value: value,
+                                                           source: entitySource, confidence: .probable, detail: detail,
+                                                           link: link, origin: .external))
                         }
                     }
+                    result.people = await personRecords(Array(people.prefix(8)), companySource: entitySource,
+                                                        companyID: id, language: language, http: http)
                 }
-                if let amounts = claims["P2139"] {
-                    for statement in amounts.suffix(4) where statement["rank"] as? String != "deprecated" {
-                        guard let value = snakValue(statement["mainsnak"] as? [String: Any]) as? [String: Any],
-                              let amount = value["amount"] as? String else { continue }
-                        let currency = (value["unit"] as? String)?.split(separator: "/").last.map(String.init)
-                        let currencies = ["Q4917": "USD", "Q4916": "EUR", "Q25224": "GBP"]
-                        let qualifiers = statement["qualifiers"] as? [String: [[String: Any]]]
-                        let time = (snakValue(qualifiers?["P585"]?.first) as? [String: Any])?["time"] as? String
-                        let year = time.flatMap { capture(#"^\+(\d{4})"#, in: $0) }
-                        let formatted = [amount.trimmingCharacters(in: CharacterSet(charactersIn: "+")),
-                                         currency.map { currencies[$0] ?? $0 }, year].compactMap { $0 }.joined(separator: " · ")
-                        result.company.append(Finding(group: "Offene Unternehmensdaten", title: "Finanzinformationen",
-                                                      value: "Umsatz · " + formatted, source: entitySource,
-                                                      confidence: .probable, detail: "Wikidata · P2139"))
+                for value in statements(claims, "P856").compactMap({ $0 as? String }) {
+                    if let link = URL(string: value), isWebURL(link), companyHost(link) != companyHost(home.http.url) {
+                        result.relations.append(Finding(group: "Unternehmensbeziehungen", title: "Weitere offizielle Website",
+                                                       value: link.absoluteString, source: entitySource, confidence: .probable,
+                                                       link: link, origin: .external))
                     }
+                }
+                result.finances = financialStatements(claims, entityID: id, source: entitySource)
+                result.company += result.finances.filter { $0.title == "Umsatz" }.map {
+                    Finding(group: "Offene Unternehmensdaten", title: "Finanzinformationen", value: "Umsatz · " + $0.value,
+                            source: $0.source, confidence: $0.confidence, detail: $0.detail, link: $0.link, origin: .external)
                 }
                 return result
             }
             result.research.append(unavailable("Offene Daten", "Wikidata", "Kein Suchtreffer mit passender offizieller Website", source: source))
         } catch {
             result.research.append(unavailable("Offene Daten", "Wikidata", error.localizedDescription, source: source))
+        }
+        return result
+    }
+
+    private static func wikidataEntities(_ ids: [String], properties: String, language: String, http: HTTP) async -> [String: [String: Any]]? {
+        guard !ids.isEmpty else { return nil }
+        let url = endpoint("https://www.wikidata.org/w/api.php", [
+            "action": "wbgetentities", "ids": ids.joined(separator: "|"), "props": properties,
+            "languages": language + "|en", "format": "json"
+        ])
+        guard let response = try? await http.fetch(url, maxBytes: 650_000, timeout: 6) else { return nil }
+        return try? entityResponse(response)
+    }
+
+    private static func entityIDs(_ claims: [String: [[String: Any]]], _ property: String, currentOnly: Bool = false) -> [String] {
+        (claims[property] ?? []).filter { statement in
+            guard statement["rank"] as? String != "deprecated" else { return false }
+            if currentOnly, let qualifiers = statement["qualifiers"] as? [String: [[String: Any]]], qualifiers["P582"] != nil {
+                return false
+            }
+            return true
+        }.compactMap { (snakValue($0["mainsnak"] as? [String: Any]) as? [String: Any])?["id"] as? String }
+            .filter { $0.range(of: #"^Q[0-9]+$"#, options: .regularExpression) != nil }
+    }
+
+    private static func personRecords(_ references: [(id: String, name: String, role: String)], companySource: Source,
+                                      companyID: String, language: String, http: HTTP) async -> [ProfessionalProfile] {
+        let group = Dictionary(grouping: references, by: \.id)
+        let identities = group.keys.sorted()
+        let people = await wikidataEntities(identities, properties: "claims", language: language, http: http) ?? [:]
+        let relations = [("P69", "Ausbildung"), ("P108", "Dokumentierter Arbeitgeber"), ("P39", "Dokumentierte Position"),
+                         ("P106", "Beruf"), ("P101", "Schwerpunkte")]
+        let roleIDs = identities.flatMap { id -> [String] in
+            guard let claims = people[id]?["claims"] as? [String: [[String: Any]]] else { return [] }
+            return relations.flatMap { key, _ in Array(entityIDs(claims, key).prefix(3)) }
+        }
+        let labels = await wikidataEntities(Array(Set(roleIDs)).sorted().prefix(24).map { $0 },
+                                             properties: "labels", language: language, http: http) ?? [:]
+        return identities.compactMap { id in
+            guard let refs = group[id], let person = refs.first, PeopleAnalyzer.validName(person.name),
+                  let url = URL(string: "https://www.wikidata.org/wiki/" + id) else { return nil }
+            let source = Source(name: "Wikidata", url: url)
+            func fact(_ field: String, _ value: String, source: Source, link: URL? = nil, detail: String? = nil) -> Finding {
+                Finding(group: "Berufliches Profil", title: field, value: value, source: source,
+                        confidence: .probable, detail: detail, link: link, origin: .external)
+            }
+            var evidence = refs.map { fact("Rolle", $0.role, source: companySource) }
+            evidence.append(fact("Wikidata", url.absoluteString, source: companySource, link: url))
+            if let claims = people[id]?["claims"] as? [String: [[String: Any]]] {
+                let types = entityIDs(claims, "P31")
+                guard types.isEmpty || types.contains("Q5") else { return nil }
+                for (field, title) in relations {
+                    for claim in (claims[field] ?? []).filter({ $0["rank"] as? String != "deprecated" }).prefix(3) {
+                        guard let key = (snakValue(claim["mainsnak"] as? [String: Any]) as? [String: Any])?["id"] as? String,
+                              key != companyID, let item = labels[key], let label = localized(item, "labels", language: language) else { continue }
+                        let start = qualifierYear(claim, "P580")
+                        let end = qualifierYear(claim, "P582")
+                        let period = [start, end].compactMap { $0 }.joined(separator: " – ")
+                        let fieldTitle = end == nil ? title
+                            : (field == "P108" ? "Früherer Arbeitgeber" : (field == "P39" ? "Frühere Position" : title))
+                        evidence.append(fact(fieldTitle, label, source: source, link: URL(string: "https://www.wikidata.org/wiki/" + key),
+                                             detail: (["Wikidata", field] + (period.isEmpty ? [] : [period])).joined(separator: " · ")))
+                    }
+                }
+                for raw in statements(claims, "P856").compactMap({ $0 as? String }).prefix(3) {
+                    if let site = URL(string: raw), isWebURL(site), let type = PeopleAnalyzer.profileLink(site, company: companySource.url) {
+                        evidence.append(fact(type, site.absoluteString, source: source, link: site))
+                    }
+                }
+                for (property, base, title) in [("P6634", "https://www.linkedin.com/in/", "LinkedIn"), ("P2037", "https://github.com/", "GitHub")] {
+                    if let handle = statements(claims, property).first as? String,
+                       handle.range(of: #"^[A-Za-z0-9_.-]{2,100}$"#, options: .regularExpression) != nil,
+                       let link = URL(string: base)?.appending(path: handle) {
+                        evidence.append(fact(title, link.absoluteString, source: source, link: link, detail: "Wikidata · " + property))
+                    }
+                }
+            }
+            return ProfessionalProfile(id: url.absoluteString, name: person.name, evidence: evidence)
+        }
+    }
+
+    private static func qualifierYear(_ claim: [String: Any], _ property: String) -> String? {
+        let qualifiers = claim["qualifiers"] as? [String: [[String: Any]]]
+        let time = (snakValue(qualifiers?[property]?.first) as? [String: Any])?["time"] as? String
+        return time.flatMap { capture(#"^\+(\d{4})"#, in: $0) }
+    }
+
+    private static func financialStatements(_ claims: [String: [[String: Any]]], entityID: String, source: Source) -> [Finding] {
+        let metrics = [("P2139", "Umsatz"), ("P2295", "Jahresüberschuss"), ("P1128", "Mitarbeiterzahl")]
+        let currencyCodes = ["Q4917": "USD", "Q4916": "EUR", "Q25224": "GBP", "Q25344": "CHF",
+                             "Q1104069": "JPY", "Q131309": "CAD", "Q259502": "AUD"]
+        var result: [Finding] = []
+        for (property, label) in metrics {
+            for statement in (claims[property] ?? []).filter({ $0["rank"] as? String != "deprecated" }).suffix(5) {
+                guard let quantity = snakValue(statement["mainsnak"] as? [String: Any]) as? [String: Any],
+                      let raw = quantity["amount"] as? String,
+                      let amount = Decimal(string: raw, locale: Locale(identifier: "en_US_POSIX")) else { continue }
+                let unit = (quantity["unit"] as? String)?.split(separator: "/").last.map(String.init)
+                let currency = unit.flatMap { currencyCodes[$0] }
+                let period = qualifierYear(statement, "P585")
+                    ?? [qualifierYear(statement, "P580"), qualifierYear(statement, "P582")].compactMap { $0 }.joined(separator: " – ")
+                let metadata = [period.isEmpty ? "Bezugszeitraum nicht veröffentlicht" : period,
+                                property != "P1128" && currency == nil ? "Währung nicht eindeutig belegt" : nil]
+                    .compactMap { $0 }.joined(separator: " · ")
+                let identifier = (statement["id"] as? String).map { $0.replacingOccurrences(of: "$", with: "-") }
+                let link = identifier.flatMap { URL(string: "https://www.wikidata.org/wiki/" + entityID + "#" + $0) }
+                let references = (statement["references"] as? [[String: Any]] ?? []).flatMap { item -> [String] in
+                    guard let snaks = item["snaks"] as? [String: [[String: Any]]] else { return [] }
+                    return (snaks["P854"] ?? []).compactMap { snakValue($0) as? String }
+                }
+                let reference = references.compactMap { URL(string: $0) }.first { isWebURL($0) }
+                let value = [NSDecimalNumber(decimal: amount).stringValue, currency].compactMap { $0 }.joined(separator: " ")
+                result.append(Finding(group: "Unternehmenskennzahlen", title: label, value: value, source: source,
+                                      confidence: .probable, detail: metadata + " · Wikidata " + property,
+                                      link: reference ?? link, origin: .external))
+            }
         }
         return result
     }

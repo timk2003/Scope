@@ -8,6 +8,12 @@ enum Stage: String, Sendable {
 }
 
 struct Engine: Sendable {
+    private struct ModuleResult: Sendable {
+        let sections: [Area: [Finding]]
+        var intelligence: Intelligence? = nil
+        var platforms: [Finding] = []
+    }
+
     let fingerprints: [Fingerprint]
     var browser: (@Sendable (URL, Robots, [Fingerprint]) async -> BrowserOutcome)? = nil
 
@@ -17,7 +23,7 @@ struct Engine: Sendable {
         try Task.checkCancellation()
         await progress(.overview, .complete)
 
-        return try await withThrowingTaskGroup(of: [Area: [Finding]].self) { group in
+        return try await withThrowingTaskGroup(of: ModuleResult.self) { group in
             async let icon = SiteIcon.fetch(from: site, http: http)
             let infrastructureTask = Task {
                 await progress(.infrastructure, .running)
@@ -30,7 +36,7 @@ struct Engine: Sendable {
                 await progress(.infrastructure, stage(infrastructure.rows))
                 let security = SecurityAnalyzer.analyze(site.home, mail: infrastructure.mail)
                 await progress(.security, stage(security))
-                return [.infrastructure: infrastructure.rows, .security: security]
+                return ModuleResult(sections: [.infrastructure: infrastructure.rows, .security: security])
             }
             let crawl = Task {
                 await progress(.seo, .running)
@@ -53,7 +59,8 @@ struct Engine: Sendable {
                 try Task.checkCancellation()
                 let technology = TechnologyAnalyzer.analyze(pages, fingerprints: fingerprints, assets: sampled, dns: dns, browser: outcome)
                 await progress(.technology, stage(technology))
-                return [.technology: technology]
+                let platforms = PlatformAnalyzer.analyze(pages, tech: technology, assets: sampled, browser: outcome)
+                return ModuleResult(sections: [.technology: technology], platforms: platforms)
             }
             group.addTask {
                 let site = await crawl.value
@@ -73,16 +80,28 @@ struct Engine: Sendable {
                 let research = ResearchAnalyzer.complete(local, evidence.research, home: site.home, name: name)
                 await progress(.research, stage(research))
                 let company = await CompanyAnalyzer.complete(profile + evidence.company + registered, home: homepage, research: research)
+                var expanded = BusinessAnalyzer.analyze(site: site, company: company, research: research, external: evidence)
+                expanded.people = await PeopleAnalyzer.analyze(site: site, company: company, external: evidence, http: http)
+                expanded.contacts = ContactAnalyzer.analyze(site.pages, people: expanded.people, name: company.first {
+                    $0.title == "Unternehmensname" && $0.confidence == .confirmed
+                }?.value)
                 await progress(.company, stage(company))
                 await progress(.footprint, .running)
                 let footprint = await FootprintAnalyzer.analyze(site.pages, evidence: evidence, facts: company, http: http)
                 await progress(.footprint, stage(footprint))
-                return [.seo: seoRows, .company: company, .footprint: footprint, .research: research]
+                return ModuleResult(sections: [.seo: seoRows, .company: company, .footprint: footprint, .research: research],
+                                    intelligence: expanded)
             }
             var sections: [Area: [Finding]] = [:]
+            var intelligence = Intelligence()
+            var platforms: [Finding] = []
             do {
                 try await withTaskCancellationHandler {
-                    for try await rows in group { sections.merge(rows) { _, rhs in rhs } }
+                    for try await result in group {
+                        sections.merge(result.sections) { _, rhs in rhs }
+                        if let expanded = result.intelligence { intelligence = expanded }
+                        platforms += result.platforms
+                    }
                 } onCancel: {
                     crawl.cancel()
                     infrastructureTask.cancel()
@@ -93,8 +112,11 @@ struct Engine: Sendable {
                 throw error
             }
             try Task.checkCancellation()
+            intelligence.platforms = platforms
+            intelligence.marketing = BusinessAnalyzer.marketing(intelligence.marketing, tech: sections[.technology, default: []],
+                                                               footprint: sections[.footprint, default: []])
             return await Report(input: input, finalURL: site.home.http.url,
-                                title: site.home.title, modules: sections, siteIcon: icon)
+                                title: site.home.title, modules: sections, siteIcon: icon, intelligence: intelligence)
         }
     }
 

@@ -19,7 +19,7 @@ enum L10n {
         "%@ HTML-Seiten · %@ geprüfte interne URLs", "Seite · %@", "%@ Eigenschaften",
         "%@ Skripte vorhanden", "%@ Angaben", "%@ auf %@", "%@ Bilder auf %@", "%@ Bilder · %@ ohne Attribut · %@ leer",
         "%@ Bytes · begrenzt", "%@ Bytes", "%@ Wörter", "%@ Vorkommen · %@ Seiten",
-        "Abhängigkeit von %@", "WebKit-Abruf fehlgeschlagen: %@", "JavaScript-Global %@",
+        "Abhängigkeit von %@", "Ressourcenversion · %@", "WebKit-Abruf fehlgeschlagen: %@", "JavaScript-Global %@",
         "Abgeleitet · %@", "Erkannt · %@", "Angekündigt über Alt-Svc · %@", "Tatsächlich ausgehandelt · %@"
     ].map { key in
         let expression = key.components(separatedBy: "%@").map(NSRegularExpression.escapedPattern)
@@ -55,6 +55,7 @@ extension Finding {
     }
 
     var displayValue: String {
+        if origin != nil, title == "Rolle" { return L10n.text(value) }
         let seoMetrics = ["Open Graph", "JSON-LD", "Hreflang", "Bild-Alt-Texte", "HTML-Größe", "Textumfang"]
         if confidence == .unavailable || technology != nil || group == "Crawl"
             || group == "Transport" || group == "Security-Header" || group == "Cookies"

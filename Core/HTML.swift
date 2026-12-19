@@ -31,13 +31,15 @@ struct HTMLPage: Sendable {
     var elements: [Element] = []
     var paragraphs: [String] = []
     private var blocks: [ContentBlock] = []
-    private var isPartnerPage: Bool { pageRole(http.url) == .partners }
+    private(set) var pricingBlocks: [ContentBlock] = []
+    private let role: PageRole
     var visibleText = ""
     var base: URL
     var links: [SiteLink] = []
 
     init(_ http: HTTPPage) {
         self.http = http
+        role = pageRole(http.url)
         base = http.url
         let text = http.text
         let flags = HTML_PARSE_RECOVER.rawValue | HTML_PARSE_NOERROR.rawValue
@@ -102,7 +104,7 @@ struct HTMLPage: Sendable {
                 let bodyContent = visible && !ignore
                 var heading = tag == "a" && bodyContent ? Self.linkHeading(value.children) : nil
                 var section: String?
-                if tag == "a", bodyContent, isPartnerPage, attributes["href"]?.hasPrefix("http") == true {
+                if tag == "a", bodyContent, self.role == .partners, attributes["href"]?.hasPrefix("http") == true {
                     let context = Self.linkContext(node)
                     heading = heading ?? context.heading
                     section = context.section
@@ -112,14 +114,39 @@ struct HTMLPage: Sendable {
                 if bodyContent, !lines.isEmpty {
                     let editorial = Self.rendered(value.children, editorial: true, inMain: main)
                     if !lines.isEmpty, !editorial.cleaned.isEmpty {
-                        blocks.append(ContentBlock(tag: tag, text: editorial.cleaned, language: lang, inMain: main))
+                        let block = ContentBlock(tag: tag, text: editorial.cleaned, language: lang, inMain: main)
+                        blocks.append(block)
+                        if pricingBlocks.count < 250, self.role == .pricing { pricingBlocks.append(block) }
                     }
                 }
+            }
+            if tag == "div", visible, !ignore, pricingBlocks.count < 250, self.role == .pricing,
+               let fragment = Self.inlinePriceText(value.children) {
+                pricingBlocks.append(ContentBlock(tag: "inline-price", text: fragment, language: lang, inMain: main))
             }
             if !Self.hiddenTags.contains(tag) {
                 collect(value.children, visible: visible || tag == "body", excluded: ignore, inMain: main, language: lang)
             }
         }
+    }
+
+    private static func inlinePriceText(_ first: xmlNodePtr?) -> String? {
+        var node = first
+        var fragments: [String] = []
+        while let current = node {
+            node = current.pointee.next
+            guard current.pointee.type == XML_ELEMENT_NODE, let name = current.pointee.name else { continue }
+            guard ["span", "strong", "small", "b"].contains(String(cString: name)), fragments.count < 4,
+                  let raw = xmlNodeGetContent(current) else { return nil }
+            let text = String(cString: raw).cleaned
+            scope_xml_free(raw)
+            guard text.count <= 90 else { return nil }
+            fragments.append(text)
+        }
+        let text = fragments.joined(separator: " ")
+        guard !text.isEmpty, capture(#"(?:[€$£]|\b(?:USD|EUR|GBP|CAD|CHF)\b)\s*\d|\d\s*(?:[€$£]|\b(?:USD|EUR|GBP|CAD|CHF)\b)"#,
+                                     in: text, group: 0) != nil else { return nil }
+        return text
     }
 
     private static func attribute(_ node: xmlNodePtr, _ key: String) -> String? {

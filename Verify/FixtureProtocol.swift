@@ -151,7 +151,21 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
         case "crt.sh": return json(#"[{"name_value":"app.fixture.example\n*.fixture.example"}]"#)
         case "www.wikidata.org":
             if query("action") == "wbsearchentities" { return json(#"{"search":[{"id":"Q123"}]}"#) }
-            return json(#"{"entities":{"Q123":{"labels":{"de":{"value":"Fixture Studio"}},"claims":{"P856":[{"mainsnak":{"datavalue":{"value":"https://fixture.example/"}}}]},"sitelinks":{"dewiki":{"title":"Fixture Studio"}}}}}"#)
+            if query("ids")?.contains("Q456") == true {
+                return json(#"{"entities":{"Q456":{"labels":{"de":{"value":"Mara Beispiel"}},"claims":{"P31":[{"mainsnak":{"datavalue":{"value":{"id":"Q5"}}}}],"P6634":[{"mainsnak":{"datavalue":{"value":"mara-beispiel"}}}] }},"Q789":{"labels":{"de":{"value":"Fixture Holding"}}}}}"#)
+            }
+            return json(#"""
+            {"entities":{"Q123":{"labels":{"de":{"value":"Fixture Studio"}},"claims":{
+              "P856":[{"mainsnak":{"datavalue":{"value":"https://fixture.example/"}}}],
+              "P112":[{"mainsnak":{"datavalue":{"value":{"id":"Q456"}}}}],
+              "P749":[{"mainsnak":{"datavalue":{"value":{"id":"Q789"}}}}],
+              "P2139":[{"id":"Q123$xyz","mainsnak":{"datavalue":{"value":{"amount":"+150000","unit":"http://www.wikidata.org/entity/Q4916"}}},
+                "qualifiers":{"P585":[{"datavalue":{"value":{"time":"+2025-01-01T00:00:00Z"}}}]},
+                "references":[{"snaks":{"P854":[{"datavalue":{"value":"https://fixture.example/report.pdf"}}]}}]}]
+            },"sitelinks":{"dewiki":{"title":"Fixture Studio"}}}}}
+            """#)
+        case "api.github.com":
+            return json(#"{"login":"fixture-studio","html_url":"https://github.com/fixture-studio","blog":"https://fixture.example/","public_repos":3}"#)
         case "press.example":
             if url.path() == "/robots.txt" { return (200, ["Content-Type": "text/plain"], "User-agent: *\nAllow: /") }
             return (200, html, """
@@ -170,7 +184,9 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
             return json(#"{"data":[{"attributes":{"lei":"00000000000000000000","entity":{"legalName":{"name":"Fixture Studio GmbH"},"registeredAs":"HRB 123456"}}}]}"#)
         case "archive.org":
             return json(#"{"archived_snapshots":{"closest":{"available":true,"url":"http://web.archive.org/web/20261201000000/https://fixture.example/","timestamp":"20261201000000"}}}"#)
-        case "itunes.apple.com": return json(#"{"results":[]}"#)
+        case "itunes.apple.com":
+            guard url.path() == "/lookup", query("id") == "12345678" else { return json(#"{"results":[]}"#) }
+            return json(#"{"results":[{"trackId":12345678,"trackName":"Fixture Studio","trackViewUrl":"https://apps.apple.com/de/app/fixture/id12345678","averageUserRating":4.5,"userRatingCount":34}]}"#)
         default: return (503, [:], "")
         }
     }

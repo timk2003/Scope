@@ -17,12 +17,16 @@ enum PeopleAnalyzer {
                 if !thisLinks.isEmpty && !otherLinks.isEmpty && thisLinks.isDisjoint(with: otherLinks) {
                     return identity?.absoluteString == current.id
                 }
+                let sameCompanyRole = evidence.contains { row in
+                    row.title == "Rolle" && ["Gründer", "Geschäftsführung"].contains(row.value)
+                        && current.roles.contains { $0.value == row.value && $0.origin == .external }
+                }
                 return identity?.absoluteString == current.id || !thisLinks.isDisjoint(with: otherLinks)
                     || (normalized(name) == normalized(current.name) && (
                         current.roles.contains { $0.source?.url == source.url }
-                        || (thisLinks.isEmpty && otherLinks.isEmpty
-                            && current.roles.contains { $0.source?.url.host() == home.http.url.host() }
-                            && source.url.host() == home.http.url.host())))
+                        || sameCompanyRole || (thisLinks.isEmpty && otherLinks.isEmpty
+                            && current.roles.contains { companyHost($0.source?.url ?? source.url) == companyHost(home.http.url) }
+                            && companyHost(source.url) == companyHost(home.http.url))))
             }
             if matching.count == 1, let index = matching.first {
                 profiles[index].evidence = personEvidence(profiles[index].evidence + evidence)
@@ -53,7 +57,7 @@ enum PeopleAnalyzer {
             }
         }
         for page in site.pages where ![.privacy, .terms].contains(pageRole(page.http.url)) {
-            let objects = page.jsonLD
+            let objects = Array(page.jsonLD.prefix(650))
             func resolved(_ object: [String: Any]) -> [String: Any] {
                 guard let id = object["@id"] as? String else { return object }
                 return objects.first { ($0["@id"] as? String) == id && $0["name"] != nil } ?? object
@@ -61,7 +65,11 @@ enum PeopleAnalyzer {
             var candidates: [([String: Any], String)] = []
             for org in objects where belongs(org, to: home, page: page, name: companyName) {
                 for (field, role) in [("founder", "Gründer"), ("employee", "Teammitglied"), ("ceo", "Geschäftsführung")] {
-                    for person in schemaObjects(org[field]).prefix(20) { candidates.append((resolved(person), role)) }
+                    for item in schemaObjects(org[field]).prefix(20) {
+                        let person = resolved(item)
+                        let types = schemaTypes(person)
+                        if types.isEmpty || types.contains("Person") { candidates.append((person, role)) }
+                    }
                 }
             }
             for person in objects where schemaTypes(person).contains("Person") {
@@ -105,7 +113,11 @@ enum PeopleAnalyzer {
                           description.text.count <= 110 else { continue }
                     let row = Finding(group: "Berufliches Profil", title: "Position", value: position,
                                       source: page.source, detail: "Öffentliches Teamprofil", origin: .firstParty)
-                    insert(heading.text, evidence: [row], source: page.source)
+                    let namedImages = page.all("img").filter {
+                        $0.isContent && $0["alt"].map { exact(heading.text, in: $0) } == true
+                    }
+                    let photo = namedImages.count == 1 ? namedImages.first?["src"].flatMap(page.resolve) : nil
+                    insert(heading.text, evidence: [row], photo: photo, source: page.source)
                 }
             }
         }
@@ -208,6 +220,7 @@ enum PeopleAnalyzer {
         guard cleaned.count <= 750, !cleaned.contains("@"),
               cleaned.range(of: #"\b(?:private?|personal address|zu hause|geburtsdatum|date of birth|wohnhaft)\b|(?:\+\d[\d ()-]{6,}\d)"#,
                             options: [.regularExpression, .caseInsensitive]) == nil else { return nil }
-        return cleaned.isEmpty ? nil : cleaned
+        let professional = #"\b(?:career|experience|founded|works at|served as|leadership|studied|beruf|studierte|gründete|leitung|arbeitet|erfahrung|engineer|entwickler|ceo|cto)\b"#
+        return cleaned.range(of: professional, options: [.regularExpression, .caseInsensitive]) == nil ? nil : cleaned
     }
 }

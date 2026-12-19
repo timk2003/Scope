@@ -88,7 +88,7 @@ struct Site: Sendable {
         let sorted: [SiteLink] = scored.sorted {
             $0.score == $1.score ? $0.index < $1.index : $0.score > $1.score
         }.map(\.link)
-        let roles: [PageRole] = [.imprint, .about, .partners, .press, .privacy, .contact]
+        let roles: [PageRole] = [.imprint, .about, .contact, .pricing, .partners, .press, .products, .privacy]
         var priorityPages = roles.compactMap { role in sorted.first { pageRole($0.url) == role } }
         if let translated = alternate.first, let match = sorted.first(where: { $0.url == translated }) {
             priorityPages.append(match)
@@ -141,7 +141,7 @@ func isContent(_ url: URL) -> Bool {
 }
 
 enum PageRole: Equatable {
-    case imprint, privacy, terms, about, partners, press, contact, other
+    case imprint, privacy, terms, about, partners, press, contact, pricing, products, blog, other
     var legal: Bool { self == .imprint || self == .privacy || self == .terms }
 }
 
@@ -161,7 +161,10 @@ func pageRole(_ url: URL) -> PageRole {
     case "ueber-uns", "über-uns", "about", "about-us", "unternehmen", "company", "team", "our-story", "geschichte": return .about
     case "partner", "partners", "partnerschaften", "partnerships", "kooperationen", "our-partners": return .partners
     case "presse", "press", "newsroom", "media", "press-room": return .press
-    case "kontakt", "contact", "contact-us": return .contact
+    case "kontakt", "contact", "contact-us", "get-in-touch": return .contact
+    case "preise", "pricing", "plans", "tarife", "price", "subscription", "subscriptions": return .pricing
+    case "produkte", "products", "product", "features", "funktionen", "services", "leistungen", "collections", "solutions": return .products
+    case "blog", "magazin", "insights": return .blog
     default: return .other
     }
 }
@@ -174,7 +177,9 @@ func priority(_ link: SiteLink) -> Int {
     case .press: return 5
     case .privacy: return 4
     case .contact: return 3
-    case .terms: return 1
+    case .pricing: return 7
+    case .products: return 3
+    case .blog, .terms: return 1
     case .other:
         let input = "\(link.url.path()) \(link.label)".lowercased()
         if ["produkt", "product", "service", "leistung", "news", "investor", "geschichte"].contains(where: input.contains) { return 2 }

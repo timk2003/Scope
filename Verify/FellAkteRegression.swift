@@ -1,7 +1,7 @@
 import Foundation
 
 extension Verify {
-    static func fellAkteBuild(_ directory: String, fingerprints: [Fingerprint]) throws {
+    static func fellAkteBuild(_ directory: String, fingerprints: [Fingerprint]) async throws {
         let build = URL(fileURLWithPath: directory, isDirectory: true)
         let server = build.appending(path: "server/app", directoryHint: .isDirectory)
         let base = URL(string: "https://fellakte.de")!
@@ -11,7 +11,7 @@ extension Verify {
                             body: Data(data.prefix(limit)), truncated: data.count > limit, seconds: 0,
                             date: .now, redirects: [], certificate: nil, transport: nil, encoding: "utf-8")
         }
-        let paths = ["de", "en", "de/ueber-uns", "de/partners", "de/presse", "de/impressum", "de/datenschutz"]
+        let paths = ["de", "en", "de/ueber-uns", "de/partners", "de/presse", "de/impressum", "de/datenschutz", "de/preise"]
         let pages = try paths.map { path in
             HTMLPage(try read(server.appending(path: path + ".html"), url: base.appending(path: path),
                               limit: path == "de" ? 750_000 : 525_000, type: "text/html"))
@@ -52,6 +52,19 @@ extension Verify {
             } == true }) else { throw AnalysisError.invalidResponse }
             print("  Turbopack: direkter Beleg im separaten lokalen Dev-Bundle")
         }
+        let facts = CompanyAnalyzer.analyze(pages)
+        let local = ResearchAnalyzer.local(pages)
+        let expanded = BusinessAnalyzer.analyze(site: site, company: facts, research: local, external: OpenResearch())
+        let people = await PeopleAnalyzer.analyze(site: site, company: facts, external: OpenResearch(), http: HTTP(limit: 0))
+        let contacts = ContactAnalyzer.analyze(pages, people: people, name: facts.first { $0.title == "Unternehmensname" }?.value)
+        try check(people.contains { person in person.roles.contains { $0.value == "Gründer" } },
+                  "FellAkte · explizites Gründerprofil")
+        try check(!contacts.isEmpty, "FellAkte · veröffentlichte geschäftliche Kontakte")
+        try check(expanded.offers.contains { $0.currency == "EUR" && $0.billing == "P1M" && $0.amount > 0 },
+                  "FellAkte · tatsächlich veröffentlichter Monatstarif")
+        try check(expanded.relations.contains { $0.title == "Partnerschaften" },
+                  "FellAkte · belegte Organisationen von der Partnerseite")
+        print("  Personen: \(people.count), Kontaktwege: \(contacts.count), Preise: \(expanded.offers.count), Beziehungen: \(expanded.relations.count)")
         print("  Transport und CDN werden nur aus Netzwerkbeobachtungen bestätigt.")
     }
 }

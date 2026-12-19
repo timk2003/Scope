@@ -6,8 +6,8 @@ enum FootprintAnalyzer {
         var seen: Set<String> = []
         var rows: [Finding] = []
         for page in pages {
-            let social = page.jsonLD.flatMap { object in
-                (object["sameAs"] as? [String]) ?? (object["sameAs"] as? String).map { [$0] } ?? []
+            let social = page.jsonLD.filter { !schemaTypes($0).contains("Person") }.flatMap { object in
+                schemaStrings(object["sameAs"])
             }.compactMap { value in page.resolve(value).map { SiteLink(url: $0, label: "") } }
             for link in page.links + social {
                 if let title = category(link, home: home), let normalized = canonical(link.url, category: title),
@@ -27,11 +27,13 @@ enum FootprintAnalyzer {
             }
         }
         let brand = home.meta("og:site_name") ?? registrableHint(home.http.url.host() ?? "")
-        let hasStore = rows.contains { $0.title == "Apple App Store" }
+        let appIDs = rows.filter { $0.title == "Apple App Store" }.compactMap { $0.link?.lastPathComponent }
+            .compactMap { capture(#"^id(\d+)$"#, in: $0) }
         async let snapshot = wayback(home, http: http)
-        async let apps = hasStore ? [] : appStore(brand: brand, facts: facts, home: home, http: http)
+        async let apps = appStore(brand: brand, facts: facts, home: home, linkedIDs: Array(appIDs.prefix(5)), http: http)
         let found = await snapshot + apps.filter { finding in
-            guard let url = finding.link, let normalized = canonical(url, category: finding.title) else { return true }
+            guard finding.title == "Apple App Store", let url = finding.link,
+                  let normalized = canonical(url, category: finding.title) else { return true }
             return seen.insert(normalized.key).inserted
         }
         if rows.isEmpty {
@@ -108,7 +110,7 @@ enum FootprintAnalyzer {
         let first = parts.first.map(String.init) ?? ""
         func domain(_ root: String) -> Bool { host == root || host.hasSuffix("." + root) }
         guard !["share", "shares", "sharer", "sharer.php", "sharing", "intent", "login", "watch", "embed", "dialog"].contains(first) else { return nil }
-        if domain("linkedin.com"), ["company", "school", "jobs", "in", "showcase"].contains(first), parts.count > 1 {
+        if domain("linkedin.com"), ["company", "school", "jobs", "showcase"].contains(first), parts.count > 1 {
             return first == "jobs" ? "Stellenanzeigen" : "LinkedIn"
         }
         if domain("instagram.com"), !first.isEmpty, !["p", "reel", "explore", "accounts"].contains(first) { return "Instagram" }
@@ -163,38 +165,56 @@ enum FootprintAnalyzer {
 
     private struct Store: Decodable {
         struct App: Decodable {
+            let trackId: Int?
             let trackName: String?
             let trackViewUrl: String?
             let sellerName: String?
             let sellerUrl: String?
             let primaryGenreName: String?
+            let averageUserRating: Double?
+            let userRatingCount: Int?
         }
         let results: [App]
     }
 
-    private static func appStore(brand: String, facts: [Finding], home: HTMLPage, http: HTTP) async -> [Finding] {
+    private static func appStore(brand: String, facts: [Finding], home: HTMLPage, linkedIDs: [String], http: HTTP) async -> [Finding] {
         let german = home.first("html")?["lang"]?.hasPrefix("de") == true || (home.http.url.host()?.hasSuffix(".de") == true)
-        let url = endpoint("https://itunes.apple.com/search", [
-            "term": String(brand.prefix(100)), "country": german ? "de" : "us", "media": "software", "entity": "software", "limit": "10"
-        ])
+        let country = german ? "de" : "us"
+        let url = linkedIDs.isEmpty
+            ? endpoint("https://itunes.apple.com/search", [
+                "term": String(brand.prefix(100)), "country": country, "media": "software", "entity": "software", "limit": "10"
+            ])
+            : endpoint("https://itunes.apple.com/lookup", ["id": linkedIDs.joined(separator: ","), "country": country])
         let source = Source(name: "Apple iTunes Search API", url: url)
         do {
             let response = try await http.fetch(url, maxBytes: 500_000, timeout: 8)
             let results = try response.json(Store.self).results
             let names = Set(facts.filter { $0.title == "Unternehmensname" && $0.confidence != .unavailable }.map { organizationName($0.value) })
             let target = home.http.url.host()?.replacingOccurrences(of: #"^www\."#, with: "", options: .regularExpression)
-            let exact = results.compactMap { app -> Finding? in
+            let exact = results.flatMap { app -> [Finding] in
                 guard let track = app.trackViewUrl, let link = URL(string: track), isWebURL(link),
-                      link.host() == "apps.apple.com" || link.host() == "itunes.apple.com" else { return nil }
+                      link.host() == "apps.apple.com" || link.host() == "itunes.apple.com" else { return [] }
                 let sellerHost = app.sellerUrl.flatMap { URL(string: $0)?.host() }?
                     .replacingOccurrences(of: #"^www\."#, with: "", options: .regularExpression)
                 let seller = app.sellerName.map(organizationName)
                 let sameWebsite = target != nil && target == sellerHost
-                guard sameWebsite || (seller.map(names.contains) ?? false) else { return nil }
-                return Finding(group: "Externe Profile", title: "Apple App Store", value: app.trackName ?? track,
-                               source: Source(name: source.name, url: source.url, retrievedAt: response.date),
-                               confidence: sameWebsite ? .confirmed : .probable,
-                               detail: [app.sellerName, app.primaryGenreName].compactMap { $0 }.joined(separator: " · "), link: link)
+                let officialLink = app.trackId.map { linkedIDs.contains(String($0)) } ?? false
+                guard officialLink || (linkedIDs.isEmpty && (sameWebsite || (seller.map(names.contains) ?? false))) else { return [] }
+                let receipt = Source(name: source.name, url: source.url, retrievedAt: response.date)
+                let confidence: Confidence = officialLink || sameWebsite ? .confirmed : .probable
+                var rows = [Finding(group: "Externe Profile", title: "Apple App Store", value: app.trackName ?? track,
+                                    source: receipt, confidence: confidence,
+                                    detail: [app.sellerName, app.primaryGenreName].compactMap { $0 }.joined(separator: " · "),
+                                    link: link, origin: .external)]
+                if let rating = app.averageUserRating, let count = app.userRatingCount, count > 0, (0...5).contains(rating) {
+                    rows.append(Finding(group: "App-Bewertungen", title: app.trackName ?? "Apple App Store",
+                                        value: "\(rating)/5 · n=\(count) · \(country.uppercased())", source: receipt,
+                                        confidence: confidence, link: link, origin: .external))
+                }
+                return rows
+            }
+            if exact.isEmpty && !linkedIDs.isEmpty {
+                return [unavailable("App-Bewertungen", "Apple App Store", "Keine App-Store-Daten für die verlinkte App im abgefragten Land.", source: source)]
             }
             return exact.isEmpty ? [unavailable("Externe Profile", "Apple App Store",
                                                "Keine Suchtreffer mit passender Anbieterwebsite oder passendem Anbieternamen", source: source)] : exact

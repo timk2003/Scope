@@ -136,7 +136,9 @@ enum TechnologyAnalyzer {
             return a == b ? $0.offset < $1.offset : a > b
         }.map(\.element)
         var seen: Set<URL> = []
-        let css = styles.filter { eligible($0) && seen.insert($0).inserted }.prefix(3)
+        // Linked WordPress theme stylesheets can expose their public theme header.
+        let primaryTheme = styles.filter { $0.path().contains("/wp-content/themes/") && $0.lastPathComponent == "style.css" }
+        let css = (primaryTheme + styles).filter { eligible($0) && seen.insert($0).inserted }.prefix(3)
         let js = ordered.filter { seen.insert($0).inserted }.prefix(8)
         return Array(css) + Array(js)
     }

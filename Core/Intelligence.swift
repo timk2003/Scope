@@ -86,7 +86,10 @@ struct PublicOffer: Codable, Identifiable, Sendable {
     let source: Source
     var link: URL?
 
-    var id: String { key + "|" + displayPrice }
+    var id: String {
+        [key, NSDecimalNumber(decimal: amount).stringValue,
+         upperAmount.map { NSDecimalNumber(decimal: $0).stringValue } ?? ""].joined(separator: "|")
+    }
     var key: String {
         [name, currency ?? "", billing ?? "", market ?? ""].map { $0.cleaned.lowercased() }.joined(separator: "|")
     }
@@ -94,7 +97,15 @@ struct PublicOffer: Codable, Identifiable, Sendable {
     var displayPrice: String {
         let start = NSDecimalNumber(decimal: amount).stringValue
         let price = upperAmount.map { start + " – " + NSDecimalNumber(decimal: $0).stringValue } ?? start
-        return [price, currency, billing, market].compactMap { $0 }.joined(separator: " · ")
+        let cadence = billing.map { code in
+            switch code {
+            case "P1M": L10n.text("Pro Monat")
+            case "P1Y": L10n.text("Pro Jahr")
+            case "once": L10n.text("Einmalig")
+            default: code
+            }
+        }
+        return [price, currency, cadence, market].compactMap { $0 }.joined(separator: " · ")
     }
 
     var finding: Finding {

@@ -10,14 +10,14 @@ struct Verify {
         print("Fingerprints: \(fingerprints.count)")
         let arguments = Array(CommandLine.arguments.dropFirst())
         if arguments.count == 2, arguments[0] == "--fellakte-build" {
-            try fellAkteBuild(arguments[1], fingerprints: fingerprints)
+            try await fellAkteBuild(arguments[1], fingerprints: fingerprints)
             return
         }
         if arguments.isEmpty || arguments == ["--self-test"] {
             try await selfTest(fingerprints)
             return
         }
-        let addresses = arguments.filter { $0 != "--webkit" && $0 != "--technologies" }
+        let addresses = arguments.filter { !["--webkit", "--technologies", "--intelligence"].contains($0) }
         var engine = Engine(fingerprints: fingerprints)
         if arguments.contains("--webkit") {
             engine.browser = { url, robots, rules in
@@ -35,6 +35,13 @@ struct Verify {
                     let rows = report.findings(area)
                     let available = rows.filter { $0.confidence != .unavailable }.count
                     print("\(area.rawValue): \(available) Befunde, \(rows.count - available) nicht verfügbar")
+                }
+                if arguments.contains("--intelligence"), let data = report.intelligence {
+                    print("  Personen: \(data.people.count) · Kontakte: \(data.contacts.count) · Preise: \(data.offers.count)")
+                    print("  Finanzbelege: \(data.finances.count) · Beziehungen: \(data.relations.count) · Wettbewerbsbelege: \(data.competitors.count)")
+                    for detail in data.platforms {
+                        print("  \(detail.group) · \(detail.title): \(detail.value) · \(detail.source?.url.absoluteString ?? "")")
+                    }
                 }
                 if arguments.contains("--technologies") {
                     for finding in report.findings(.technology) {
@@ -64,6 +71,7 @@ struct Verify {
         try check(L10n.finding("1.021 Einträge", bundle: englishBundle) == "1.021 entries", "Saved results support localized counts")
         try check(L10n.finding("Seite · /about", bundle: englishBundle) == "Page · /about", "Localized report labels preserve the URL path")
         try check(L10n.finding("FellAkte", bundle: englishBundle) == "FellAkte", "Untranslated source text is preserved")
+        try await intelligenceCases(fingerprints)
         try check(fingerprints.count >= 170, "Fingerprint-Katalog vollständig geladen")
         try check(try webURL(" fixture.example/#start ").absoluteString == "https://fixture.example/", "URL-Normalisierung")
         try check((try? webURL("file:///private")) == nil, "Nicht-Web-Schema abgewiesen")
@@ -106,6 +114,17 @@ struct Verify {
         try check(report.findings(.research).contains { $0.group == "Geschäftsmodell" && $0.confidence == .probable }, "Lokal zugeordneter Recherchebeleg")
         try check(report.findings(.research).contains { $0.group == "Unabhängige Pressequellen" && $0.source?.url.host() == "press.example" && $0.value.contains("Veranstaltung") }, "Pressesuche mit direktem Artikel")
         try check(report.findings(.research).contains { $0.group == "Offene Daten" && $0.source?.name == "Wikidata" }, "Wikidata mit Übereinstimmung der offiziellen Website")
+        try check(report.findings(.research).contains { $0.title == "GitHub-Organisation" && $0.origin == .external },
+                  "GitHub-Enrichment erfordert die offizielle Domain als Rückverlinkung")
+        try check(report.intelligence?.finances.contains { $0.title == "Umsatz" && $0.value == "150000 EUR"
+                  && $0.detail?.contains("2025") == true && $0.link?.lastPathComponent == "report.pdf" } == true,
+                  "Externe Finanzkennzahl mit Währung, Bezugsjahr und Originalbeleg")
+        try check(report.intelligence?.people.contains { $0.name == "Mara Beispiel" && $0.linkedIn?.path().hasSuffix("mara-beispiel") == true
+                  && $0.roles.contains(where: { $0.origin == .firstParty }) && $0.roles.contains(where: { $0.origin == .external }) } == true,
+                  "Personenabgleich über dokumentierte Rolle derselben Organisation")
+        try check(report.intelligence?.marketing.contains { $0.group == "App-Bewertungen"
+                  && $0.value.contains("4.5/5") && $0.value.contains("n=34") } == true,
+                  "App-Store-Bewertung für die bereits offiziell verlinkte App")
         try check(report.siteIcon.flatMap { SiteIcon.thumbnail($0) } != nil, "Favicon über 350 KB geladen, verkleinert und gespeichert")
         try check(report.findings(.technology).contains {
             $0.title == "Tailwind CSS" && $0.value.contains("4.1.7") && $0.source?.url.path() == "/example.css"
@@ -232,7 +251,7 @@ struct Verify {
         var errorDescription: String? { message }
     }
 
-    private static func check(_ condition: @autoclosure () throws -> Bool, _ label: String) throws {
+    static func check(_ condition: @autoclosure () throws -> Bool, _ label: String) throws {
         guard try condition() else { throw Failure(message: label) }
         print("✓ \(label)")
     }
