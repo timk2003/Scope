@@ -185,6 +185,7 @@ struct SectionResults: View {
     @Binding var filter: String
     let select: (Finding) -> Void
     @State private var showAI = false
+    @State private var tab = IntelligenceTab.standard
 
     private var rows: [Finding] {
         let terms = filter.cleaned
@@ -225,6 +226,20 @@ struct SectionResults: View {
             .padding(.horizontal, 24)
             .padding(.top, 21)
             .padding(.bottom, 14)
+            let tabs = IntelligenceTab.tabs(for: area)
+            if !tabs.isEmpty {
+                HStack(spacing: 4) {
+                    ForEach(tabs, id: \.self) { item in
+                        Button { tab = item; filter = "" } label: {
+                            Text(L10n.text(item.rawValue)).font(.caption.weight(.medium))
+                                .fixedSize().padding(.horizontal, 4)
+                        }
+                        .buttonStyle(WorkspaceNavigationStyle(selected: tab == item))
+                        .accessibilityAddTraits(tab == item ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal, 24).padding(.bottom, 11)
+            }
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Befunde filtern", text: $filter).textFieldStyle(.plain)
@@ -236,8 +251,10 @@ struct SectionResults: View {
                 let count = area == .technology ? Set(rows.filter { $0.confidence != .unavailable }.map(\.title)).count : rows.count
                 let label = area == .technology ? (count == 1 ? "Technologie" : "Technologien (Anzahl)")
                     : (count == 1 ? "Eintrag" : "Einträge")
-                Text(count.formatted() + " " + L10n.text(label))
-                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                if tab == .standard {
+                    Text(count.formatted() + " " + L10n.text(label))
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
             }
             .padding(.horizontal, 10)
             .scopeField()
@@ -247,7 +264,10 @@ struct SectionResults: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .padding(.horizontal, 25).padding(.top, 9)
             }
-            if groups.isEmpty {
+            if tab != .standard {
+                IntelligencePanel(report: report, tab: tab, filter: filter, select: select)
+                    .id(tab)
+            } else if groups.isEmpty {
                 ContentUnavailableView("Keine passenden Befunde", systemImage: "line.3.horizontal.decrease.circle")
                     .frame(maxHeight: .infinity)
             } else if area == .technology && report.findings(.technology).contains(where: { $0.technology != nil }) {
@@ -286,7 +306,7 @@ struct SectionResults: View {
     }
 }
 
-private struct FindingRow: View {
+struct FindingRow: View {
     let finding: Finding
 
     var body: some View {
@@ -362,7 +382,8 @@ struct FindingDetail: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(finding.displayGroup).font(.subheadline).foregroundStyle(.secondary)
                     Text(finding.displayTitle).font(.title2.weight(.semibold))
-                    Label(L10n.text(finding.confidence.rawValue), systemImage: finding.confidence.symbol)
+                    Label([finding.confidence.rawValue, finding.origin?.rawValue].compactMap { $0 }.map { L10n.text($0) }.joined(separator: " · "),
+                          systemImage: finding.confidence.symbol)
                         .font(.caption.weight(.medium)).foregroundStyle(finding.confidence.color)
                     Text(finding.displayValue).font(.body).textSelection(.enabled)
                     if let detail = finding.displayDetail, !detail.isEmpty {
@@ -396,6 +417,7 @@ struct FindingDetail: View {
 struct AIView: View {
     let report: Report
     let comparison: Report?
+    let person: ProfessionalProfile?
     @Environment(\.dismiss) private var dismiss
     @AppStorage("router.model") private var model = "openrouter/free"
     @AppStorage("router.paid") private var paid = false
@@ -405,10 +427,11 @@ struct AIView: View {
     @State private var error: String?
     @State private var work: Task<Void, Never>?
 
-    init(report: Report, area: Area, comparison: Report? = nil) {
+    init(report: Report, area: Area, comparison: Report? = nil, person: ProfessionalProfile? = nil) {
         self.report = report
         self.comparison = comparison
-        let initial: RouterTask = comparison != nil ? .competition : (area == .seo ? .seo : (area == .company ? .company : .research))
+        self.person = person
+        let initial: RouterTask = person != nil ? .person : (comparison != nil ? .competition : (area == .seo ? .seo : (area == .company ? .company : .research)))
         _mode = State(initialValue: initial)
     }
 
@@ -417,9 +440,14 @@ struct AIView: View {
             Label("KI-Auswertung", systemImage: "sparkles").font(.title2.weight(.semibold))
             Text(L10n.format("Scope sendet ausgewählte öffentliche Befunde und deine Frage an %@ über OpenRouter.", model))
                 .font(.callout).foregroundStyle(.secondary)
-            ScopeSelect(label: "Aufgabe", options: RouterTask.allCases.map { ScopeOption(id: $0, title: L10n.text($0.rawValue)) },
-                        selection: $mode)
-            .disabled(work != nil)
+            if let person {
+                Text(person.name).font(.headline)
+            } else {
+                ScopeSelect(label: "Aufgabe", options: RouterTask.allCases.filter { $0 != .person }.map {
+                    ScopeOption(id: $0, title: L10n.text($0.rawValue))
+                }, selection: $mode)
+                .disabled(work != nil)
+            }
             if mode == .question {
                 TextField("Frage zum Unternehmen", text: $question, axis: .vertical)
                     .textFieldStyle(.roundedBorder).lineLimit(2...4).disabled(work != nil)
@@ -434,7 +462,10 @@ struct AIView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 10) {
                             Text(output.text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                            if !output.citations.isEmpty {
+                            if output.citations.isEmpty {
+                                Text("Das Modell hat keine der übergebenen Quellen-IDs zitiert.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            } else {
                                 Divider()
                                 Text("Quellen zur Auswertung").font(.caption.weight(.semibold))
                                 ForEach(output.citations) { source in
@@ -476,7 +507,7 @@ struct AIView: View {
             defer { work = nil }
             do {
                 let answer = try await Router.answer(report: report, comparison: comparison, task: mode,
-                                                   question: mode == .question ? question : "", model: model, paid: paid)
+                                                   question: mode == .question ? question : "", model: model, paid: paid, person: person)
                 try Task.checkCancellation()
                 output = answer
             } catch {

@@ -76,6 +76,7 @@
 		B0366B82144EA57987640426 /* tech-play.png in Resources */ = {isa = PBXBuildFile; fileRef = A4331465ADD2DD420F35AF8A /* tech-play.png */; };
 		B237006BF063504CC2C45C7A /* TechnologyCases.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F365F38F25B15ECE0E4CAF4 /* TechnologyCases.swift */; };
 		B5D88DE6D1B54F4A2A484D61 /* SavedAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73BF7B82419E51131A2C47CD /* SavedAnalysis.swift */; };
+		BBE69DF71638DFD812346203 /* IntelligencePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EC2643415BEE504307F5C0 /* IntelligencePanel.swift */; };
 		BC0D249DB590A2401DF90FE6 /* Business.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC00CDA08F63FDFA16C0F1A2 /* Business.swift */; };
 		BE7EF135BC0118DACBCDE42B /* tech-box.png in Resources */ = {isa = PBXBuildFile; fileRef = 3F529ADF942797812DEA462B /* tech-box.png */; };
 		C10371141F7BEF42D9F610F7 /* Platforms.swift in Sources */ = {isa = PBXBuildFile; fileRef = 800B90BD41155290568F1DDA /* Platforms.swift */; };
@@ -171,6 +172,7 @@
 		EF4CE5693386E2476B5A6501 /* ScopeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScopeApp.swift; sourceTree = "<group>"; };
 		F2B0F4EDBF1DBF6DA0985550 /* tech-panels-top-left.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "tech-panels-top-left.png"; sourceTree = "<group>"; };
 		F3B2A18A3D9D4E8421388CFF /* Site.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Site.swift; sourceTree = "<group>"; };
+		F5EC2643415BEE504307F5C0 /* IntelligencePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntelligencePanel.swift; sourceTree = "<group>"; };
 		FACBB68E223168C9AA24053D /* ScopeVerify */ = {isa = PBXFileReference; includeInIndex = 0; path = ScopeVerify; sourceTree = BUILT_PRODUCTS_DIR; };
 		FC00CDA08F63FDFA16C0F1A2 /* Business.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Business.swift; sourceTree = "<group>"; };
 		FCE5ACC53E3512392C2E1139 /* tech-map.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "tech-map.png"; sourceTree = "<group>"; };
@@ -243,6 +245,7 @@
 				063CE4BA28AA33A23EE6C1B8 /* Assets.xcassets */,
 				90A5640BBCDD1D3218CFBC75 /* BrowserTechnologyScan.swift */,
 				1ADFCE87BF776B09132AD1F1 /* ComparisonView.swift */,
+				F5EC2643415BEE504307F5C0 /* IntelligencePanel.swift */,
 				8B0C7FBC7999730245373D7F /* OpenRouter.swift */,
 				9A8E99868665C60366BD55BF /* ReportExport.swift */,
 				34055E2CF94C41DD919F8BDB /* ReportViews.swift */,
@@ -472,6 +475,7 @@
 				3F08D91AED0672C17F4DFE0F /* HTTP.swift in Sources */,
 				2DC5D27AE64BD6967B9F53C6 /* Infrastructure.swift in Sources */,
 				E9EACCB5552AB623E4C65BAD /* Intelligence.swift in Sources */,
+				BBE69DF71638DFD812346203 /* IntelligencePanel.swift in Sources */,
 				D1A99E8E1DBEFE5A6E7A416E /* L10n.swift in Sources */,
 				7C58D376D853DC477DD2DD63 /* Models.swift in Sources */,
 				1D0258D50F9B35CDFB415BC0 /* OpenRouter.swift in Sources */,
@@ -669,13 +673,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "-";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.1;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = de.scope.intelligence;
 				SDKROOT = macosx;
 			};
@@ -687,13 +691,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "-";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.1;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = de.scope.intelligence;
 				SDKROOT = macosx;
 			};

@@ -6,13 +6,20 @@ enum ScopeTheme {
     static let radius: CGFloat = 8
     static let cardRadius: CGFloat = 12
 
-    static let canvas = adaptive(light: 0xffffff, dark: 0x0b0b0c)
-    static let rail = adaptive(light: 0xf8f8f9, dark: 0x111113)
-    static let surface = adaptive(light: 0xffffff, dark: 0x111113)
-    static let muted = adaptive(light: 0xf0f0f2, dark: 0x1d1d20)
-    static let stroke = adaptive(light: 0xe7e7e9, dark: 0x2d2d30)
-    static let ink = adaptive(light: 0x18181a, dark: 0xf1f1f2)
-    static let accent = adaptive(light: 0x2454a6, dark: 0x9ab8f5)
+    static let graphite: UInt32 = 0x1f1f1f
+    static let silver: UInt32 = 0xb0b0b0
+    static let platinum: UInt32 = 0xd9d9d9
+    static let signalRed: UInt32 = 0xff3030
+
+    static let canvas = adaptive(light: 0xfafafa, dark: 0x151515)
+    static let rail = adaptive(light: 0xf2f2f2, dark: graphite)
+    static let surface = adaptive(light: 0xffffff, dark: graphite)
+    static let muted = adaptive(light: 0xebebeb, dark: 0x303030)
+    static let stroke = adaptive(light: platinum, dark: 0x444444)
+    static let ink = adaptive(light: graphite, dark: platinum)
+    static let subdued = adaptive(light: 0x5f5f5f, dark: silver)
+    static let signal = adaptive(light: signalRed, dark: signalRed)
+    static let accent = adaptive(light: 0xb91d1d, dark: 0xff6767)
 
     private static func adaptive(light: UInt32, dark: UInt32) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -95,6 +102,6 @@ extension View {
         let shape = RoundedRectangle(cornerRadius: ScopeTheme.radius)
         return frame(height: ScopeTheme.height)
             .background(ScopeTheme.surface, in: shape)
-            .overlay { shape.strokeBorder(focused ? ScopeTheme.accent : ScopeTheme.stroke).allowsHitTesting(false) }
+            .overlay { shape.strokeBorder(focused ? ScopeTheme.signal : ScopeTheme.stroke).allowsHitTesting(false) }
     }
 }

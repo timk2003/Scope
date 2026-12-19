@@ -121,7 +121,7 @@ struct ScopeProgressTrack: View {
             let remainder = geometry.size.width - filled
             ZStack(alignment: .leading) {
                 Capsule().fill(ScopeTheme.muted)
-                Capsule().fill(ScopeTheme.accent).frame(width: filled)
+                Capsule().fill(ScopeTheme.signal).frame(width: filled)
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: completed)
                 if isRunning, completed < total {
                     if reduceMotion {

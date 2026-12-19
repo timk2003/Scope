@@ -33,7 +33,7 @@ enum ReportExport {
 
         let ink = CGColor(gray: 0.1, alpha: 1)
         let muted = CGColor(gray: 0.35, alpha: 1)
-        let accent = CGColor(red: 0.08, green: 0.33, blue: 0.53, alpha: 1)
+        let accent = CGColor(red: 0.69, green: 0.09, blue: 0.09, alpha: 1)
         let date = ISO8601DateFormatter()
         var y: CGFloat = 790
         var page = 0
@@ -95,17 +95,20 @@ enum ReportExport {
         paragraph(report.title, size: 13, color: muted)
         paragraph(report.finalURL.absoluteString, size: 9, color: accent, link: report.finalURL)
         paragraph(L10n.text("Analyse") + " · " + date.string(from: report.createdAt), size: 9, color: muted, gap: 20)
-        for area in Area.modules {
+        let sections = Area.modules.map { ($0.rawValue, report.findings($0)) }
+            + (report.intelligence?.groups ?? [])
+        for (area, rows) in sections where !rows.isEmpty {
             if y < 145 { beginPage() }
-            paragraph(L10n.text(area.rawValue), size: 16, bold: true, color: ink, gap: 10)
+            paragraph(L10n.text(area), size: 16, bold: true, color: ink, gap: 10)
             var seen: Set<String> = []
-            let rows = report.findings(area)
             for group in rows.map(\.group) where seen.insert(group).inserted {
                 if y < 115 { beginPage() }
                 paragraph(L10n.finding(group), size: 11, bold: true, color: accent, gap: 7)
                 for finding in rows where finding.group == group {
                     if y < 105 { beginPage() }
-                    paragraph("\(finding.displayTitle)  ·  \(L10n.text(finding.confidence.rawValue))", size: 10, bold: true, color: ink)
+                    let status = [finding.confidence.rawValue, finding.origin?.rawValue].compactMap { $0 }
+                        .map { L10n.text($0) }.joined(separator: " · ")
+                    paragraph(finding.displayTitle + " · " + status, size: 10, bold: true, color: ink)
                     paragraph(finding.displayValue, color: ink)
                     if let detail = finding.displayDetail { paragraph(detail, size: 8.5, color: muted) }
                     if let source = finding.source {

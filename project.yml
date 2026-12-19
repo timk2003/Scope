@@ -27,8 +27,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: de.scope.intelligence
         INFOPLIST_FILE: App/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: 1.2.1
-        CURRENT_PROJECT_VERSION: 4
+        MARKETING_VERSION: 1.3.0
+        CURRENT_PROJECT_VERSION: 5
         CODE_SIGN_IDENTITY: "-"
   ScopeVerify:
     type: tool
