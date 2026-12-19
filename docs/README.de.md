@@ -44,34 +44,25 @@ Die DMG öffnen und **Scope.app** nach **Applications** ziehen. Die DMG unterst�
 
 Scope folgt der macOS-App-Sprache. Deutsch oder Englisch lässt sich unter **Systemeinstellungen → Allgemein → Sprache & Region → Programme** für Scope auswählen. Beim nächsten Start verwendet Scope die gewählte Sprache für Oberfläche, Berichtsdarstellung, PDF-Labels und KI-Antworten. Originalquellen, Zitate und die Schlüssel des JSON-Exports behalten ihre ursprüngliche Form.
 
-## Entwicklung
+## Was Scope erfasst
 
-Zum Entwickeln `Scope.xcodeproj` mit Xcode 16 oder neuer öffnen und das Schema **Scope** starten. XcodeGen ist nur bei Änderungen am Projektaufbau nötig.
-
-```sh
-xcodebuild -project Scope.xcodeproj -scheme Scope -configuration Release \
-  -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode build
-
-xcodebuild -project Scope.xcodeproj -scheme ScopeVerify \
-  -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/verify build
-
-.build/verify/Build/Products/Debug/ScopeVerify --self-test
-.build/verify/Build/Products/Debug/ScopeVerify https://fellakte.de https://www.apple.com/de/ https://www.wikipedia.org/
-```
-
-Der lokale Release-Build ist ad hoc signiert. Für die Weitergabe außerhalb des Entwicklungsrechners kann Scope mit einer Developer-ID signiert und notarisiert werden.
-
-## Analysemodule und Datenquellen
-
-| Bereich | Abruf und Auswertung |
+| Bereich | Befunde |
 | --- | --- |
-| Technologien | 561 lokal mitgelieferte Technologieprofile mit statischen und optionalen WebKit-Signalen. Signale aus HTTP-Headern, Cookie-Namen, Generator-Angaben, URLs, HTML und priorisiert ausgewählten CSS- und JavaScript-Dateien vom selben Ursprung. Details, Lizenzen und Regressionen stehen in [TECHNOLOGY.md](../TECHNOLOGY.md). Ein Versionswert erscheint bei einem vollständigen Versionssignal. |
-| SEO | Startseite, robots.txt, Sitemap und bis zu zehn priorisierte interne URLs. Gesammelt werden Seitendaten, Weiterleitungen, Linkstatus in der Stichprobe und sprachgetrennte deutsche und englische Keywords aus redaktionellen Inhalten mit Apples Natural Language. Rechtsseiten zählen nicht zum Keyword-Korpus. |
-| Unternehmen | Impressum, Datenschutz-, Kontakt- und Unternehmensseiten, JSON-LD, [GLEIF](https://www.gleif.org/en/lei-data/gleif-api) und zugeordnete offene Unternehmensdaten. Explizite Gründerangaben und namentliche Einträge auf Partnerseiten erhalten eigene Belege. Nationale Register verlinkt Scope für die manuelle Recherche. |
-| Infrastruktur | [Google Public DNS](https://developers.google.com/speed/public-dns/docs/doh), [IANA RDAP-Bootstrap](https://data.iana.org/rdap/dns.json) und das zuständige Register, [RIPEstat](https://data.stat.ripe.net/), [crt.sh](https://crt.sh/) sowie TLS-Daten aus der beobachteten URLSession-Verbindung. |
-| Digital Footprint | Verweise auf Profile, Stores, Bewertungsseiten, Presseportale und Stellenangebote in HTML oder JSON-LD. Instagram-, Facebook- und Store-Varianten werden über Profil- oder App-IDs zusammengeführt, soweit die URL diese erkennen lässt. Ergänzt durch verknüpfte Wikidata-Profile, [Apple iTunes Search](https://performance-partners.apple.com/search-api) und [Wayback Availability](https://doc-tools.readthedocs.io/en/ia-test-gsod/wayback_machine.html). |
-| Security | Beobachtete HTTPS-Verbindung, Zertifikatsdetails, Header, Cookie-Attribute und öffentlich sichtbare E-Mail-DNS-Konfiguration. |
-| Deep Research | Thematisch ausgewählte Belegstellen der Website, [Wikidata](https://www.wikidata.org/wiki/Wikidata:Data_access), verknüpfte Wikipedia-Einleitungen, kurze belegte Auszüge frei abrufbarer Verlagsartikel und Suchtreffer der [GDELT Pressesuche](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/). |
+| Technologien | Frameworks, Analytics, Schriftarten und Hosting mit Signalstärke, Version und Erkennungsbeleg. Unter **Plattformdetails** findest du öffentlich eingebundene WordPress-Themes und Plugins, Shopify-Apps und Shop-Signale sowie Webflow-Sitedetails. Für weitere unterstützte Plattformen zeigt Scope die verfügbaren öffentlichen Signale. [Technologieerkennung](../TECHNOLOGY.md) |
+| SEO & Keywords | Titel, Canonicals, Überschriften, strukturierte Daten, Bild-Alt-Texte, robots.txt, Sitemaps und Statuschecks für interne Links in der Stichprobe. Scope extrahiert deutsche und englische Keywords getrennt aus redaktionellen Inhalten. |
+| Unternehmen | Firmendaten, berufliche Personenprofile und geschäftliche Kontakte. Dazu kommen öffentlich dokumentierte Produkte und Funktionen, Preise mit Währung und Abrechnungsintervall, Finanzbelege, Muttergesellschaften, Marken und Partner. |
+| Infrastruktur | DNS, Hosting- und Netzwerkdaten, Domainregistrierung, Zertifikatstransparenz, TLS und öffentlich sichtbare E-Mail-Konfiguration. |
+| Digitaler Fußabdruck | Öffentliche Profile, Apps, Bewertungsportale und Kanäle wie Newsletter und Partnerprogramme. Beobachtete CRM- und Tracking-Integrationen sind separat von den Kanalverweisen sichtbar. App-Store-Bewertungen erscheinen mit Land und Anzahl, soweit verfügbar. |
+| Sicherheit | Passive Beobachtungen zu TLS, Security-Headern, Cookie-Attributen und öffentlich dokumentierten E-Mail-Einstellungen. |
+| Vertiefte Recherche | Unternehmensquellen und öffentliche Daten aus unter anderem GLEIF, Wikidata, Wikipedia, GitHub und GDELT. Quellenbelegte Pressestellen und Suchhinweise bleiben unterscheidbar. Scope trennt ausdrücklich genannte Wettbewerber, Alternativen und unternehmenseigene Vergleiche. |
+
+## Mit den Ergebnissen arbeiten
+
+- Öffne einen Befund für Originalquelle, Abrufzeitpunkt und Vertrauenswürdigkeit. Kontaktkarten bieten je nach Eintrag Aktionen zum Kopieren, Mailen und Anrufen.
+- Speichere Profile und Favoriten, öffne frühere Analysen im lokalen Verlauf oder exportiere einen Bericht als PDF oder JSON.
+- Vergleiche zwei Unternehmen anhand ihrer Produkte, Preise, Marketingkanäle, Technologien und SEO-Daten. Für dieselbe Website zeigt der Zeitvergleich, welche Versionen, Preise, Personen, Beziehungen und Metadaten sich in den gespeicherten Stichproben unterscheiden.
+
+[Quellen, Abdeckung und Verifikation](INTELLIGENCE.md)
 
 ## Grenzen der Stichprobe
 
@@ -80,15 +71,34 @@ Der lokale Release-Build ist ad hoc signiert. Für die Weitergabe außerhalb des
 - Scope honoriert robots.txt für weitere Abrufe. Pro Analyse gelten höchstens 64 Abrufaufträge, fünf gleichzeitige Downloads, Antwortgrößen- und Zeitlimits sowie ein Abbruch. Weiterleitungen sind separat auf fünf pro Abruf begrenzt.
 - Namensgleiche Pressetreffer sind Recherchehinweise. Bis zu drei Artikel aus der Presse-Seite und der Pressesuche werden am Original geprüft, vorbehaltlich der Quellenzugriffsregeln. Wikidata wird einem Profil zugeordnet, wenn die angegebene offizielle Website übereinstimmt. LEI-Registerdaten decken Rechtsträger mit LEI ab. Externe Dienste können Daten redigieren, drosseln oder ganz verweigern.
 - DKIM wird anhand publizierter domänenspezifischer Selektoren geprüft. CT-Namen sind historische Zertifikatsbeobachtungen. Ein ermittelter Netzbetreiber kann einen CDN-Endpunkt betreiben. Die Security-Ansicht bewertet beobachtete Antworten, ohne aktive Scans auszuführen.
-- OpenRouter ist optional. Der API-Key liegt in der macOS-Keychain. Bei einer ausdrücklich gestarteten KI-Auswertung werden ausgewählte öffentliche Befunde und gegebenenfalls die eingegebene Frage an das gewählte Modell übertragen. KI-Antworten erscheinen separat vom exportierbaren Befundbericht und verweisen auf die übergebenen Belege. Die Modellauswahl toleriert zusätzliche Preisfelder und berücksichtigt Preis-Overrides. Kostenpflichtige Modelle erfordern eine Aktivierung in den Einstellungen.
 
-## Verifikation
+## Optionale KI-Auswertung
 
-`ScopeVerify --self-test` spielt kontrollierte Antworten für alle sieben Module über dieselbe HTTP- und Analyse-Engine ab. Der Test umfasst auch lokale Speicherung und erneutes Öffnen, JSON- und mehrseitigen PDF-Export sowie Größen- und Request-Limits. Die Testdaten befinden sich nur im separaten Verifier-Target.
+Hinterlege einen OpenRouter-Key unter **Einstellungen → OpenRouter**. Mit **API-Key prüfen** kannst du die Anmeldung testen. Der Key liegt in der macOS-Keychain. Kostenlose Modelle sind voreingestellt. Kostenpflichtige Modelle erfordern eine Aktivierung in den Einstellungen.
 
-Scope berücksichtigt die macOS-Einstellung „Bewegung reduzieren“ für Hover, Analysebutton und Fortschrittsanzeige. Die Anzeige zählt abgeschlossene Analysemodule.
+Scope kann Kurzfassungen, berufliche Porträts, Geschäftsmodell- und Wettbewerbsvergleiche oder Pressezusammenfassungen erstellen. Bei einer ausdrücklich gestarteten KI-Auswertung sendet Scope ausgewählte öffentliche Belege und deine Frage. Antworten und zitierte Quellen erscheinen separat vom Analysebericht.
 
-Der ARM64-Selbsttest und der lokale FellAkte-Regressionslauf sind in [TECHNOLOGY.md](../TECHNOLOGY.md) dokumentiert. Interaktive GUI-Tests und vollständige Live-Analysen sind in der Build-Umgebung eingeschränkt.
+## Entwickeln und testen
+
+Öffne `Scope.xcodeproj` mit Xcode 16 oder neuer und starte das Schema **Scope**. Das Projekt verwendet keine zusätzlichen Swift-Pakete. XcodeGen ist nur bei Änderungen am Projektaufbau nötig.
+
+~~~sh
+xcodebuild -project Scope.xcodeproj -scheme ScopeVerify \
+  -derivedDataPath .build/verify build
+
+.build/verify/Build/Products/Debug/ScopeVerify --self-test
+
+./scripts/build_dmg.sh
+~~~
+
+Der Selbsttest prüft alle sieben Module, darunter Identitätszuordnung, Kontakte, WordPress-, Shopify- und Webflow-Signale, Preisänderungen, OpenRouter-Antworten, lokale Speicherung und Exporte.
+
+Öffentliche Referenzseiten lassen sich auch über die Kommandozeile analysieren:
+
+~~~sh
+.build/verify/Build/Products/Debug/ScopeVerify --technologies --intelligence \
+  https://fellakte.de https://wordpress.org/news/ https://www.allbirds.com/ https://webflow.com/
+~~~
 
 ## Mitwirken
 

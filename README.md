@@ -64,17 +64,25 @@ PDFs and optional AI output. Quotes and original source text
 retain their source language. JSON uses the same keys in both
 languages.
 
-## Intelligence modules
+## What Scope can find
 
-| Module | Public data and signals |
+| Area | Findings |
 | --- | --- |
-| Technologies | Local fingerprint catalog, HTTP headers, HTML, linked assets, DNS, and optional temporary WebKit runtime analysis. Supports evidence, observed versions and a separate indication of advertised versus negotiated HTTP/3. See [technology detection](TECHNOLOGY.md). |
-| SEO & keywords | robots.txt, sitemap, metadata, headings, link checks, images, and keywords from editorial content in a bounded crawl. Keywords are grouped by content language. |
-| Company | Legal, about and contact pages, JSON-LD, the GLEIF LEI register and linked open company data. |
-| Infrastructure | Google Public DNS, IANA RDAP bootstrap and the relevant registry, RIPEstat, crt.sh, and TLS details from the observed connection. |
-| Digital footprint | Website links and public profiles, with enrichment from Wikidata, Apple iTunes Search and the Wayback availability API. |
+| Technologies | Frameworks, analytics, fonts, hosting and other technologies with confidence, versions and source evidence. Open **Platform details** for observed WordPress themes and plugins, Shopify apps and storefront signals, and Webflow site details. Other supported platforms show public signals where available. See [technology detection](TECHNOLOGY.md). |
+| SEO & keywords | Titles, canonicals, headings, structured data, image alt text, robots.txt, sitemaps and status checks for sampled internal links. German and English keywords come from editorial content and are shown separately. |
+| Company | Company details, public professional profiles and business contacts. See published products and features, prices with billing intervals and currencies, financial evidence, parent companies, brands and partners where sources support them. |
+| Infrastructure | DNS, hosting and network information, domain registration, certificate transparency, TLS details and publicly visible email configuration. |
+| Digital footprint | Social profiles, apps, review listings and public channels such as newsletters and partner programs. See observed CRM and tracking tools alongside published channel links. App Store ratings include the storefront and rating count when available. |
 | Security | Passive observations of TLS, security headers, cookie attributes and publicly documented email settings. |
-| Deep research | Company sources, Wikidata, selected Wikipedia extracts, GDELT search results and short excerpts from accessible press articles. Findings carry source links and confidence labels. |
+| Deep research | Company sources and public records from services including GLEIF, Wikidata, Wikipedia, GitHub and GDELT. Read cited press excerpts, review leads and distinguish companies named as competitors from alternatives and first-party comparisons. |
+
+## Work with your findings
+
+- Open a finding to inspect its source, retrieval date and confidence. Contact cards offer copy, email and phone actions where available.
+- Save and favorite profiles, revisit the local analysis history, and export a report as PDF or JSON.
+- Compare two companies across products, prices, marketing, technology and SEO. For the same website, compare two saved analyses to see changes to observed versions, prices, people, relationships and metadata.
+
+See the [source and coverage guide](docs/INTELLIGENCE.md) for what Scope can substantiate and where results may be incomplete.
 
 ## Privacy & data quality
 
@@ -85,19 +93,13 @@ It does not report guessed rankings, traffic, search volumes
 or vulnerabilities. External sources can redact information,
 rate-limit requests or be unavailable.
 
-The [German documentation](docs/README.de.md) lists the
-individual sources and coverage limits.
+Each result retains its source where available. A missing or changed observation can reflect sample coverage or a source that is temporarily unavailable.
 
 ## Optional AI integration
 
-OpenRouter is entirely optional.
+Add an OpenRouter key in **Settings → OpenRouter** and use **Verify API key** to check authentication. Scope stores the key in the macOS Keychain. Free models are shown by default. Paid models require opt-in.
 
-Its key is stored in the macOS Keychain. Scope sends selected
-public findings and any question you enter only when you
-request AI analysis.
-
-AI output appears separately from collected findings.
-Paid models require opt-in.
+Request an executive summary, a professional profile, a business or competitor comparison, a press summary, or a follow-up question. Scope sends selected public evidence and your question when you start an AI request. The response and any citations appear separately from collected findings.
 
 ## Build and verify
 
@@ -119,16 +121,14 @@ xcodebuild -project Scope.xcodeproj -scheme ScopeVerify \
 ./scripts/build_dmg.sh
 ```
 
-The self-test exercises all seven modules with deterministic
-fixtures, saved reports, PDF and JSON output, HTTP request
-limits and technology regressions.
+The self-test covers all seven modules, including contact and identity matching, WordPress, Shopify and Webflow signals, price changes, OpenRouter responses, local storage and exports.
 
-For an optional live comparison:
+To analyze public reference sites from the command line:
 
-```sh
-.build/verify/Build/Products/Debug/ScopeVerify --technologies \
-  https://fellakte.de https://www.apple.com/ https://www.wikipedia.org/
-```
+~~~sh
+.build/verify/Build/Products/Debug/ScopeVerify --technologies --intelligence \
+  https://fellakte.de https://wordpress.org/news/ https://www.allbirds.com/ https://webflow.com/
+~~~
 
 ## Contributing
 
