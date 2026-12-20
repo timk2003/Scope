@@ -29,6 +29,8 @@
 
 ## Überblick
 
+![Scope – Website- und Unternehmensrecherche](assets/showcase-image.png)
+
 Native macOS-App für Website- und Unternehmensrecherche. Scope läuft ab macOS 14 auf Apple Silicon und Intel. Das Favicon wird bei einer neuen Analyse, falls abrufbar, lokal verkleinert und im Profil gespeichert. Der erste Abruf benötigt eine Internetverbindung. Auswertung, Verlauf, gespeicherte Profile und Favoriten liegen lokal. Die klassische Analyse kommt ohne Konto und API-Key aus.
 
 - Native macOS-App

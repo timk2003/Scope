@@ -30,6 +30,8 @@
 
 ## Overview
 
+![Scope – Website & Company Intelligence](docs/assets/showcase-image.png)
+
 Scope is a native macOS app for researching websites and the
 companies behind them. Enter a URL to discover technologies,
 SEO insights, company information, digital footprints, and more.
